@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { FeedbackProvider } from "@/components/ui/FeedbackBanner";
+import { ThemeLanguageProvider } from "@/components/providers/ThemeLanguageProvider";
 
 export const metadata: Metadata = {
   title: "Tayebat · Local Business Delivery & Fulfillment",
@@ -14,9 +15,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
-        <FeedbackProvider>{children}</FeedbackProvider>
+        <ThemeLanguageProvider>
+          <FeedbackProvider>{children}</FeedbackProvider>
+        </ThemeLanguageProvider>
       </body>
     </html>
   );

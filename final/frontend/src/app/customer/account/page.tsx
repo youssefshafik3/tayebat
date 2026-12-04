@@ -1,21 +1,20 @@
 "use client";
 
 /**
- * Customer Account: Addresses, Saved Cards & Vouchers (Requirements 3.5b & 3.5c)
+ * Customer Account: Addresses, Masked Branded Cards, Wallet & Vouchers (3.5b & 3.5c)
  * ---------------------------------------------------------------------------
- * - Manage delivery addresses (`h_MyAddresses`): add, edit, delete (with
- *   ConfirmDialog per 3.1f), and switch active address (`Change_Active_Address`).
- * - Save payment cards (`Add_Card`) and list cards (`h_MyCards`) showing ONLY
- *   the last 4 digits of any card number.
- * - View unused, non-expired vouchers (`h_MyVouchers`).
+ * - Animated wallet counter.
+ * - Realistic credit card look showing ONLY last 4 digits (•••• •••• •••• 1234).
+ * - Visual voucher cards & address CRUD with destructive confirmation modal.
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, CreditCard, Edit2, MapPin, Plus, Ticket, Trash2 } from "lucide-react";
+import { Check, CreditCard, Edit2, MapPin, Plus, Ticket, Trash2, Wallet } from "lucide-react";
 import { RoleGuard } from "@/components/layout/RoleGuard";
 import { api } from "@/lib/apiClient";
 import { useFeedback } from "@/components/ui/FeedbackBanner";
 import {
+  AnimatedCounter,
   Button,
   Card,
   CardHeader,
@@ -26,9 +25,11 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui/Primitives";
+import { ASSETS } from "@/lib/assetMap";
 import type {
   CustomerAddress,
   CustomerCard,
+  CustomerProfile,
   CustomerVoucher,
   Zone,
 } from "@/types/database";
@@ -36,6 +37,7 @@ import type {
 function CustomerAccountContent() {
   const { notifyResult, showError } = useFeedback();
 
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
   const [cards, setCards] = useState<CustomerCard[]>([]);
@@ -43,19 +45,14 @@ function CustomerAccountContent() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  // Add Address form
   const [newAddrDesc, setNewAddrDesc] = useState("");
   const [newAddrZoneId, setNewAddrZoneId] = useState("");
 
-  // Edit Address Modal
   const [editAddr, setEditAddr] = useState<CustomerAddress | null>(null);
   const [editDesc, setEditDesc] = useState("");
   const [editZoneId, setEditZoneId] = useState("");
-
-  // Delete Address ConfirmDialog
   const [deleteAddr, setDeleteAddr] = useState<CustomerAddress | null>(null);
 
-  // Add Card form
   const [cardNo, setCardNo] = useState("");
   const [cardHolder, setCardHolder] = useState("");
   const [cardExpiry, setCardExpiry] = useState("2030-12-31");
@@ -64,7 +61,7 @@ function CustomerAccountContent() {
     const [addrRes, cardRes, cartRes] = await Promise.all([
       api.get<{ addresses: CustomerAddress[]; zones: Zone[] }>("/api/customer/addresses"),
       api.get<CustomerCard[]>("/api/customer/cards"),
-      api.get<{ vouchers: CustomerVoucher[] }>("/api/customer/cart"),
+      api.get<{ profile: CustomerProfile | null; vouchers: CustomerVoucher[] }>("/api/customer/cart"),
     ]);
 
     if (addrRes.ok && addrRes.data) {
@@ -75,7 +72,10 @@ function CustomerAccountContent() {
       }
     }
     if (cardRes.ok && cardRes.data) setCards(cardRes.data);
-    if (cartRes.ok && cartRes.data) setVouchers(cartRes.data.vouchers);
+    if (cartRes.ok && cartRes.data) {
+      setProfile(cartRes.data.profile);
+      setVouchers(cartRes.data.vouchers);
+    }
     setLoading(false);
   }, [newAddrZoneId]);
 
@@ -86,7 +86,7 @@ function CustomerAccountContent() {
   async function handleAddAddress(e: React.FormEvent) {
     e.preventDefault();
     if (!newAddrDesc.trim() || !newAddrZoneId) {
-      showError("Enter an address description and choose a delivery zone.");
+      showError("Enter an address description and choose a delivery zone.", -1);
       return;
     }
     setBusy(true);
@@ -116,7 +116,7 @@ function CustomerAccountContent() {
   async function handleUpdateAddress(e: React.FormEvent) {
     e.preventDefault();
     if (!editAddr || !editDesc.trim()) {
-      showError("Enter an address description.");
+      showError("Enter an address description.", -1);
       return;
     }
     setBusy(true);
@@ -153,15 +153,15 @@ function CustomerAccountContent() {
     e.preventDefault();
     const cleaned = cardNo.replace(/\s+/g, "");
     if (!/^\d{16}$/.test(cleaned)) {
-      showError("Card number must be exactly 16 digits (numbers only).");
+      showError("Card number must be exactly 16 digits (numbers only).", -1);
       return;
     }
     if (!cardHolder.trim() || !cardExpiry) {
-      showError("Cardholder name and expiration date are required.");
+      showError("Cardholder name and expiration date are required.", -1);
       return;
     }
     if (cardExpiry < new Date().toISOString().slice(0, 10)) {
-      showError("Expiration date cannot be in the past.");
+      showError("Expiration date cannot be in the past.", -1);
       return;
     }
     setBusy(true);
@@ -185,7 +185,25 @@ function CustomerAccountContent() {
     <div className="space-y-6">
       <PageHeader
         title="Addresses, Cards & Vouchers"
-        description="Manage your delivery locations, saved payment cards, and promotional vouchers."
+        description="Manage your delivery locations, masked payment cards, wallet balance, and promotional vouchers."
+        actions={
+          profile && (
+            <div
+              className="flex items-center gap-2.5 rounded-2xl border px-4 py-2"
+              style={{
+                backgroundColor: "var(--honey-soft)",
+                borderColor: "var(--honey-border)",
+                color: "var(--honey-text)",
+              }}
+            >
+              <Wallet className="h-4 w-4" />
+              <span className="text-xs font-bold">Wallet:</span>
+              <span className="text-sm font-extrabold">
+                <AnimatedCounter value={profile.wallet_balance} decimals={2} suffix=" EGP" />
+              </span>
+            </div>
+          )
+        }
       />
 
       {/* Addresses Section */}
@@ -199,7 +217,7 @@ function CustomerAccountContent() {
             {addresses.length === 0 ? (
               <EmptyState title="No addresses saved yet" />
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
                 {addresses.map((a) => (
                   <div
                     key={a.address_id}
@@ -207,18 +225,17 @@ function CustomerAccountContent() {
                   >
                     <div className="flex items-start gap-3">
                       <MapPin
-                        className={`mt-0.5 h-5 w-5 ${
-                          a.is_active ? "text-emerald-600" : "text-slate-400"
-                        }`}
+                        className="mt-0.5 h-5 w-5"
+                        style={{ color: a.is_active ? "var(--primary)" : "var(--text-muted)" }}
                       />
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-900 text-sm">
-                            {a.description}
-                          </span>
+                          <span className="font-bold text-sm">{a.description}</span>
                           {a.is_active && <StatusBadge status="Active" />}
                         </div>
-                        <p className="text-xs text-slate-500">Zone: {a.zone_name}</p>
+                        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                          Zone: {a.zone_name}
+                        </p>
                       </div>
                     </div>
 
@@ -244,12 +261,8 @@ function CustomerAccountContent() {
                       >
                         <Edit2 className="h-3.5 w-3.5" />
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setDeleteAddr(a)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                      <Button size="sm" variant="ghost" onClick={() => setDeleteAddr(a)}>
+                        <Trash2 className="h-3.5 w-3.5" style={{ color: "var(--danger)" }} />
                       </Button>
                     </div>
                   </div>
@@ -266,7 +279,7 @@ function CustomerAccountContent() {
           />
           <form onSubmit={handleAddAddress} className="space-y-4 p-5">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
                 Street & Building Details *
               </label>
               <input
@@ -276,17 +289,17 @@ function CustomerAccountContent() {
                 placeholder="e.g. Street 9 Building 14, Apt 3"
                 value={newAddrDesc}
                 onChange={(e) => setNewAddrDesc(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
                 Delivery Zone *
               </label>
               <select
                 value={newAddrZoneId}
                 onChange={(e) => setNewAddrZoneId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border px-3 py-2 text-sm"
               >
                 {zones.map((z) => (
                   <option key={z.zone_id} value={z.zone_id}>
@@ -302,7 +315,7 @@ function CustomerAccountContent() {
         </Card>
       </div>
 
-      {/* Cards & Vouchers Section */}
+      {/* Branded Masked Cards & Vouchers */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader
@@ -313,35 +326,61 @@ function CustomerAccountContent() {
             {cards.length === 0 ? (
               <EmptyState title="No saved payment cards" />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {cards.map((c) => (
-                  <div
-                    key={c.card_id}
-                    className="rounded-xl border border-slate-200 bg-gradient-to-br from-slate-800 to-slate-900 p-4 text-white"
-                  >
-                    <div className="flex items-center justify-between">
-                      <CreditCard className="h-5 w-5 text-emerald-400" />
-                      <span className="text-xs text-slate-300">Exp {c.expiration_date}</span>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {cards.map((c, idx) => {
+                  const gradient =
+                    idx % 2 === 0
+                      ? "linear-gradient(135deg, #2B2118 0%, #5B6B2F 100%)"
+                      : "linear-gradient(135deg, #153533 0%, #1F5F5B 100%)";
+                  return (
+                    <div
+                      key={c.card_id}
+                      style={{ background: gradient }}
+                      className="relative overflow-hidden rounded-2xl p-5 text-white shadow-md transition-transform hover:-translate-y-0.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        {/* Metallic EMV Chip */}
+                        <div className="h-7 w-10 rounded-md bg-gradient-to-br from-[#F2D78A] to-[#B4861C] opacity-90" />
+                        <span className="text-[11px] font-extrabold tracking-widest uppercase text-white/85 flex items-center gap-1">
+                          <CreditCard className="h-3.5 w-3.5" />
+                          TAYEBAT PAY
+                        </span>
+                      </div>
+
+                      <p className="mt-5 font-mono text-base tracking-[0.2em]">
+                        •••• •••• •••• {c.last_four_digits}
+                      </p>
+
+                      <div className="mt-4 flex items-end justify-between text-xs">
+                        <div>
+                          <p className="text-[9px] uppercase tracking-wider text-white/60">Cardholder</p>
+                          <p className="font-bold text-white">{c.card_holder_name}</p>
+                        </div>
+                        <div className="text-end">
+                          <p className="text-[9px] uppercase tracking-wider text-white/60">Expires</p>
+                          <p className="font-mono font-semibold text-white">{c.expiration_date}</p>
+                        </div>
+                      </div>
                     </div>
-                    <p className="mt-4 font-mono text-base tracking-wider">
-                      •••• •••• •••• {c.last_four_digits}
-                    </p>
-                    <p className="mt-2 text-xs text-slate-300">{c.card_holder_name}</p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
             <form
               onSubmit={handleAddCard}
-              className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"
+              className="rounded-2xl border p-4 space-y-3"
+              style={{
+                backgroundColor: "var(--bg-soft)",
+                borderColor: "var(--border-color)",
+              }}
             >
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <p className="text-xs font-extrabold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
                 Add a New 16-Digit Card
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
                     16-Digit Card Number *
                   </label>
                   <input
@@ -351,11 +390,11 @@ function CustomerAccountContent() {
                     placeholder="16 digits"
                     value={cardNo}
                     onChange={(e) => setCardNo(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
                     Cardholder Name *
                   </label>
                   <input
@@ -364,13 +403,13 @@ function CustomerAccountContent() {
                     maxLength={100}
                     value={cardHolder}
                     onChange={(e) => setCardHolder(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border px-3 py-2 text-sm"
                   />
                 </div>
               </div>
               <div className="flex flex-wrap items-end gap-3">
                 <div className="flex-1 min-w-[160px]">
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
                     Expiration Date *
                   </label>
                   <input
@@ -378,7 +417,7 @@ function CustomerAccountContent() {
                     required
                     value={cardExpiry}
                     onChange={(e) => setCardExpiry(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border px-3 py-2 text-sm"
                   />
                 </div>
                 <Button type="submit" loading={busy}>
@@ -396,25 +435,43 @@ function CustomerAccountContent() {
           />
           <div className="p-5">
             {vouchers.length === 0 ? (
-              <EmptyState
-                icon={<Ticket className="h-8 w-8" />}
-                title="No available vouchers"
-              />
+              <EmptyState icon={<Ticket className="h-7 w-7" />} title="No available vouchers" />
             ) : (
               <div className="space-y-3">
                 {vouchers.map((v) => (
                   <div
                     key={v.voucher_id}
-                    className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-3"
+                    className="flex items-center justify-between gap-3 rounded-2xl border p-3.5"
+                    style={{
+                      backgroundColor: "var(--primary-soft)",
+                      borderColor: "var(--primary)",
+                    }}
                   >
-                    <div>
-                      <p className="font-mono text-sm font-bold text-emerald-800">
-                        {v.promo_code}
-                      </p>
-                      <p className="text-xs text-slate-500">Expires {v.expiry_date}</p>
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={ASSETS.contents.voucher}
+                        alt="Voucher"
+                        className="h-10 w-10 rounded-xl object-cover border"
+                        style={{ borderColor: "var(--primary)" }}
+                      />
+                      <div>
+                        <p className="font-mono text-sm font-extrabold" style={{ color: "var(--primary-text-on-soft)" }}>
+                          {v.promo_code}
+                        </p>
+                        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                          Expires {v.expiry_date}
+                        </p>
+                      </div>
                     </div>
-                    <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
-                      {v.is_percentage ? `${v.amount}% OFF` : `${v.amount.toFixed(2)} EGP OFF`}
+                    <span
+                      className="rounded-xl px-2.5 py-1 text-xs font-extrabold border"
+                      style={{
+                        backgroundColor: "var(--bg-card)",
+                        borderColor: "var(--primary)",
+                        color: "var(--primary)",
+                      }}
+                    >
+                      {v.is_percentage ? `${v.amount}% OFF` : `${v.amount.toFixed(0)} EGP OFF`}
                     </span>
                   </div>
                 ))}
@@ -425,14 +482,10 @@ function CustomerAccountContent() {
       </div>
 
       {/* Edit Address Modal */}
-      <Modal
-        open={Boolean(editAddr)}
-        onClose={() => setEditAddr(null)}
-        title="Edit Address"
-      >
+      <Modal open={Boolean(editAddr)} onClose={() => setEditAddr(null)} title="Edit Address">
         <form onSubmit={handleUpdateAddress} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
               Address Description *
             </label>
             <input
@@ -441,15 +494,17 @@ function CustomerAccountContent() {
               maxLength={150}
               value={editDesc}
               onChange={(e) => setEditDesc(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Zone *</label>
+            <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
+              Zone *
+            </label>
             <select
               value={editZoneId}
               onChange={(e) => setEditZoneId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="w-full rounded-xl border px-3 py-2 text-sm"
             >
               {zones.map((z) => (
                 <option key={z.zone_id} value={z.zone_id}>
@@ -469,7 +524,7 @@ function CustomerAccountContent() {
         </form>
       </Modal>
 
-      {/* Delete Address ConfirmDialog (Req 3.1f) */}
+      {/* Delete Address ConfirmDialog */}
       <ConfirmDialog
         open={Boolean(deleteAddr)}
         onCancel={() => setDeleteAddr(null)}

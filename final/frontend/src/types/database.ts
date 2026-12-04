@@ -370,6 +370,10 @@ export interface BusinessDetails {
   business_name: string;
   description: string | null;
   link_website: string | null;
+  business_type?: BusinessType;
+  cuisine_type?: string | null;
+  food_category?: string | null;
+  pharmacy_type?: string | null;
   zone_name: string;
   zone_id?: number;
   opening_hour: string;
@@ -396,15 +400,36 @@ export interface PublicProduct {
 export interface BrowseBusinessItem {
   business_id: number;
   business_name: string;
+  description?: string | null;
   business_type?: BusinessType;
+  cuisine_type?: string | null;
+  food_category?: string | null;
+  pharmacy_type?: string | null;
   zone_name?: string;
   same_zone?: boolean;
   zone_avg_delivery_time?: number | null;
   avg_rating?: number | null;
   ratings_count?: number;
+  opening_hour?: string;
+  closing_hour?: string;
   is_open_now?: boolean;
   expected_delivery_time?: number;
   priority?: number;
+}
+
+/** Product categories & restaurant metadata split by business type */
+export interface BusinessTypeCategories {
+  Restaurant: string[];
+  Pharmacy: string[];
+  cuisines: string[];
+  foodCategories: string[];
+}
+
+/** Daily orders trend point for Admin insights line chart */
+export interface DailyOrderTrendRow {
+  order_day: string;
+  order_count: number;
+  total_revenue: number;
 }
 
 /** My_Favorites(customer_id) */

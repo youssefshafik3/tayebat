@@ -3,15 +3,13 @@
 /**
  * Partner Products & Promotions Manager (Requirement 3.4c)
  * ---------------------------------------------------------------------------
- * - View all products (`h_MyProducts`), available or unavailable.
- * - Add or edit a product (`Upsert_Product`).
- * - Deactivate or reactivate a product (`Toggle_Product_Status`).
- * - Set or remove a product's discount (`Set_Product_Promotion` — max 50% of price).
+ * Theme-aware with category thumbnails, Pharmacy Teal accent for pharmacies,
+ * and CSV catalog export.
  */
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Edit2, Package, Percent, Plus, Power } from "lucide-react";
+import { Download, Edit2, Package, Percent, Plus, Power } from "lucide-react";
 import { RoleGuard } from "@/components/layout/RoleGuard";
 import { api } from "@/lib/apiClient";
 import { AlertBanner, useFeedback } from "@/components/ui/FeedbackBanner";
@@ -25,6 +23,8 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui/Primitives";
+import { getCategoryAsset } from "@/lib/assetMap";
+import { exportRowsToCsv } from "@/lib/formatters";
 import type { PartnerBusiness, PartnerProduct } from "@/types/database";
 
 function PartnerProductsContent() {
@@ -35,7 +35,6 @@ function PartnerProductsContent() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  // Add / Edit Product modal
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<PartnerProduct | null>(null);
   const [pName, setPName] = useState("");
@@ -44,7 +43,6 @@ function PartnerProductsContent() {
   const [pPrice, setPPrice] = useState("");
   const [pAvailable, setPAvailable] = useState(true);
 
-  // Promotion Modal
   const [promoTarget, setPromoTarget] = useState<PartnerProduct | null>(null);
   const [promoDiscount, setPromoDiscount] = useState("");
 
@@ -87,7 +85,7 @@ function PartnerProductsContent() {
     e.preventDefault();
     const numPrice = Number(pPrice);
     if (!pName.trim() || !pCat.trim() || Number.isNaN(numPrice) || numPrice <= 0) {
-      showError("Product name, category, and price greater than 0 are required.");
+      showError("Product name, category, and price greater than 0 are required.", -1);
       return;
     }
     setBusy(true);
@@ -123,7 +121,8 @@ function PartnerProductsContent() {
     if (!promoTarget) return;
     if (Number.isNaN(discountValue) || discountValue < 0 || discountValue > 0.5 * promoTarget.price) {
       showError(
-        `Discount must be between 0 and ${(0.5 * promoTarget.price).toFixed(2)} EGP (50% of price).`
+        `Discount must be between 0 and ${(0.5 * promoTarget.price).toFixed(2)} EGP (50% of price).`,
+        -1
       );
       return;
     }
@@ -146,7 +145,7 @@ function PartnerProductsContent() {
   if (!business) {
     return (
       <EmptyState
-        icon={<Package className="h-10 w-10" />}
+        icon={<Package className="h-8 w-8" />}
         title="Register a business first"
         description="You need a registered business before adding products."
         action={
@@ -158,15 +157,43 @@ function PartnerProductsContent() {
     );
   }
 
+  const isPharmacy = business.business_type === "Pharmacy";
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Products & Promotions"
         description={`Manage items for ${business.business_name} (${business.status}).`}
         actions={
-          <Button onClick={openAddModal} disabled={business.status === "Suspended"}>
-            <Plus className="h-4 w-4" /> Add Product
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                exportRowsToCsv(
+                  `${business.business_name}-products.csv`,
+                  ["Product", "Category", "Base Price", "Discount", "Final Price", "Available"],
+                  products.map((p) => [
+                    p.product_name,
+                    p.category,
+                    p.price.toFixed(2),
+                    p.discount_amount.toFixed(2),
+                    p.final_price.toFixed(2),
+                    p.is_available ? "Yes" : "No",
+                  ])
+                )
+              }
+            >
+              <Download className="h-3.5 w-3.5" /> CSV
+            </Button>
+            <Button
+              onClick={openAddModal}
+              variant={isPharmacy ? "pharmacy" : "primary"}
+              disabled={business.status === "Suspended"}
+            >
+              <Plus className="h-4 w-4" /> Add Product
+            </Button>
+          </div>
         }
       />
 
@@ -192,51 +219,62 @@ function PartnerProductsContent() {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 text-xs font-semibold text-slate-500">
+              <table className="w-full text-start text-sm">
+                <thead className="border-b text-xs font-bold" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
                   <tr>
-                    <th className="pb-3 pr-4">Product</th>
-                    <th className="pb-3 pr-4">Category</th>
-                    <th className="pb-3 pr-4">Base Price</th>
-                    <th className="pb-3 pr-4">Discount</th>
-                    <th className="pb-3 pr-4">Final Price</th>
-                    <th className="pb-3 pr-4">Status</th>
-                    <th className="pb-3 text-right">Actions</th>
+                    <th className="pb-3 pe-4 text-start">Product</th>
+                    <th className="pb-3 pe-4 text-start">Category</th>
+                    <th className="pb-3 pe-4 text-start">Base Price</th>
+                    <th className="pb-3 pe-4 text-start">Discount</th>
+                    <th className="pb-3 pe-4 text-start">Final Price</th>
+                    <th className="pb-3 pe-4 text-start">Status</th>
+                    <th className="pb-3 text-end">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
                   {products.map((p) => (
                     <tr key={p.product_id}>
-                      <td className="py-3 pr-4">
-                        <div className="font-semibold text-slate-900">{p.product_name}</div>
-                        {p.description && (
-                          <div className="text-xs text-slate-500">{p.description}</div>
-                        )}
+                      <td className="py-3 pe-4">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={getCategoryAsset(p.category, business.business_type)}
+                            alt={p.product_name}
+                            className="h-10 w-10 rounded-xl object-cover border shrink-0"
+                            style={{ borderColor: "var(--border-color)" }}
+                          />
+                          <div>
+                            <div className="font-bold">{p.product_name}</div>
+                            {p.description && (
+                              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                                {p.description}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </td>
-                      <td className="py-3 pr-4 text-slate-600">{p.category}</td>
-                      <td className="py-3 pr-4">{p.price.toFixed(2)} EGP</td>
-                      <td className="py-3 pr-4">
+                      <td className="py-3 pe-4" style={{ color: "var(--text-muted)" }}>{p.category}</td>
+                      <td className="py-3 pe-4">{p.price.toFixed(2)} EGP</td>
+                      <td className="py-3 pe-4">
                         {p.discount_amount > 0 ? (
-                          <span className="font-medium text-amber-700">
+                          <span className="font-bold" style={{ color: "var(--honey-text)" }}>
                             -{p.discount_amount.toFixed(2)} EGP
                           </span>
                         ) : (
-                          <span className="text-slate-400">None</span>
+                          <span style={{ color: "var(--text-muted)" }}>None</span>
                         )}
                       </td>
-                      <td className="py-3 pr-4 font-bold text-emerald-700">
+                      <td
+                        className="py-3 pe-4 font-extrabold"
+                        style={{ color: isPharmacy ? "var(--pharmacy)" : "var(--primary)" }}
+                      >
                         {p.final_price.toFixed(2)} EGP
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="py-3 pe-4">
                         <StatusBadge status={p.is_available ? "Available" : "Unavailable"} />
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="py-3 text-end">
                         <div className="inline-flex flex-wrap justify-end gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openEditModal(p)}
-                          >
+                          <Button size="sm" variant="outline" onClick={() => openEditModal(p)}>
                             <Edit2 className="h-3.5 w-3.5" /> Edit
                           </Button>
                           <Button
@@ -251,7 +289,7 @@ function PartnerProductsContent() {
                           </Button>
                           <Button
                             size="sm"
-                            variant={p.is_available ? "ghost" : "primary"}
+                            variant={p.is_available ? "ghost" : isPharmacy ? "pharmacy" : "primary"}
                             loading={busy}
                             onClick={() => handleToggle(p)}
                           >
@@ -277,41 +315,41 @@ function PartnerProductsContent() {
       >
         <form onSubmit={handleSaveProduct} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Product Name *</label>
+            <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Product Name *</label>
             <input
               type="text"
               required
               maxLength={100}
               value={pName}
               onChange={(e) => setPName(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Description</label>
+            <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Description</label>
             <input
               type="text"
               maxLength={255}
               value={pDesc}
               onChange={(e) => setPDesc(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border px-3 py-2 text-sm"
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Category *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Category *</label>
               <input
                 type="text"
                 required
                 maxLength={50}
-                placeholder="e.g. Main Dishes, Pizza, Vitamins"
+                placeholder={isPharmacy ? "e.g. Painkillers, Vitamins, Hygiene" : "e.g. Main Dishes, Pizza, Desserts"}
                 value={pCat}
                 onChange={(e) => setPCat(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Price (EGP) *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Price (EGP) *</label>
               <input
                 type="number"
                 step="0.01"
@@ -319,16 +357,16 @@ function PartnerProductsContent() {
                 required
                 value={pPrice}
                 onChange={(e) => setPPrice(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border px-3 py-2 text-sm"
               />
             </div>
           </div>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={pAvailable}
               onChange={(e) => setPAvailable(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+              className="h-4 w-4 rounded"
             />
             Product is available for ordering
           </label>
@@ -351,12 +389,12 @@ function PartnerProductsContent() {
       >
         {promoTarget && (
           <div className="space-y-4">
-            <p className="text-sm text-slate-600">
+            <p className="text-sm" style={{ color: "var(--text-muted)" }}>
               Base price: <strong>{promoTarget.price.toFixed(2)} EGP</strong>. Maximum allowed discount (50%):{" "}
               <strong>{(promoTarget.price * 0.5).toFixed(2)} EGP</strong>.
             </p>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
                 Discount Amount (EGP)
               </label>
               <input
@@ -365,7 +403,7 @@ function PartnerProductsContent() {
                 min="0"
                 value={promoDiscount}
                 onChange={(e) => setPromoDiscount(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border px-3 py-2 text-sm"
               />
             </div>
             <div className="flex flex-wrap justify-between gap-2 pt-2">

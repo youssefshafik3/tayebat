@@ -3,14 +3,11 @@
 /**
  * Admin Customers: Vouchers & Blacklist (Requirements 3.2e & 3.2f)
  * ---------------------------------------------------------------------------
- * - Issue a voucher (`Issue_Voucher`) picking customer by name from `h_CustomerList`.
- * - View all active vouchers (`ActiveVouchers`).
- * - Blacklist a customer (`Blacklist_Customer`) with ConfirmDialog explaining consequences.
- * - Lift a blacklist (`Lift_Customer_Blacklist`) — only permitted for the admin who set it.
+ * Theme-aware cards, CSV export, and destructive shake ConfirmDialog.
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Ban, ShieldCheck, Ticket } from "lucide-react";
+import { Ban, Download, ShieldCheck, Ticket } from "lucide-react";
 import { RoleGuard } from "@/components/layout/RoleGuard";
 import { api } from "@/lib/apiClient";
 import { useFeedback } from "@/components/ui/FeedbackBanner";
@@ -24,6 +21,7 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui/Primitives";
+import { exportRowsToCsv } from "@/lib/formatters";
 import type {
   ActiveVoucher,
   BlacklistedCustomer,
@@ -40,14 +38,12 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  // Voucher form
   const [voucherCustomerId, setVoucherCustomerId] = useState("");
   const [promoCode, setPromoCode] = useState("");
   const [isPercentage, setIsPercentage] = useState(false);
   const [amount, setAmount] = useState("");
   const [expiryDate, setExpiryDate] = useState("2030-12-31");
 
-  // Blacklist form
   const [blCustomerId, setBlCustomerId] = useState("");
   const [blReason, setBlReason] = useState("");
   const [confirmBlacklistOpen, setConfirmBlacklistOpen] = useState(false);
@@ -82,11 +78,11 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
     e.preventDefault();
     const numAmount = Number(amount);
     if (!voucherCustomerId || !promoCode.trim() || !numAmount || numAmount <= 0) {
-      showError("Select a customer, enter a promo code, and provide a positive discount amount.");
+      showError("Select a customer, enter a promo code, and provide a positive discount amount.", -1);
       return;
     }
     if (isPercentage && (numAmount < 1 || numAmount > 100)) {
-      showError("Percentage voucher discount must be between 1% and 100%.");
+      showError("Percentage voucher discount must be between 1% and 100%.", -1);
       return;
     }
     setBusy(true);
@@ -108,7 +104,7 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
 
   async function handleConfirmBlacklist() {
     if (!blCustomerId || !blReason.trim()) {
-      showError("Select a customer and provide a reason.");
+      showError("Select a customer and provide a reason.", -1);
       return;
     }
     setBusy(true);
@@ -154,11 +150,11 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
           <CardHeader title="Issue Voucher" subtitle="Assign a new promo code to a customer." />
           <form onSubmit={handleIssueVoucher} className="space-y-4 p-5">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Customer *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Customer *</label>
               <select
                 value={voucherCustomerId}
                 onChange={(e) => setVoucherCustomerId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border px-3 py-2 text-sm"
               >
                 {customers.map((c) => (
                   <option key={c.customer_id} value={c.customer_id}>
@@ -169,7 +165,7 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Promo Code *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Promo Code *</label>
               <input
                 type="text"
                 required
@@ -177,24 +173,24 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
                 placeholder="e.g. SUMMER10"
                 value={promoCode}
                 onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase"
+                className="w-full rounded-xl border px-3 py-2 text-sm uppercase font-mono"
               />
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Discount Type</label>
+                <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Discount Type</label>
                 <select
                   value={isPercentage ? "percent" : "fixed"}
                   onChange={(e) => setIsPercentage(e.target.value === "percent")}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-xl border px-3 py-2 text-sm"
                 >
                   <option value="fixed">Fixed Amount (EGP)</option>
                   <option value="percent">Percentage (%)</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
                   Amount ({isPercentage ? "1–100%" : "EGP"}) *
                 </label>
                 <input
@@ -204,19 +200,19 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
                   required
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border px-3 py-2 text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Expiry Date *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Expiry Date *</label>
               <input
                 type="date"
                 required
                 value={expiryDate}
                 onChange={(e) => setExpiryDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border px-3 py-2 text-sm"
               />
             </div>
 
@@ -230,33 +226,54 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
           <CardHeader
             title={`Active Vouchers (${vouchers.length})`}
             subtitle="Unused vouchers that have not yet expired."
+            action={
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  exportRowsToCsv(
+                    "tayebat-active-vouchers.csv",
+                    ["Promo Code", "Customer", "Type", "Amount", "Expiry"],
+                    vouchers.map((v) => [
+                      v.promo_code,
+                      v.customer_name || `Customer #${v.customer_id}`,
+                      v.is_percentage ? "Percent" : "Fixed EGP",
+                      v.amount,
+                      v.expiry_date,
+                    ])
+                  )
+                }
+              >
+                <Download className="h-3.5 w-3.5" /> CSV
+              </Button>
+            }
           />
           <div className="overflow-x-auto p-5">
             {vouchers.length === 0 ? (
               <EmptyState title="No active vouchers" />
             ) : (
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 text-xs font-semibold text-slate-500">
+              <table className="w-full text-start text-sm">
+                <thead className="border-b text-xs font-bold" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
                   <tr>
-                    <th className="pb-3 pr-4">Code</th>
-                    <th className="pb-3 pr-4">Customer</th>
-                    <th className="pb-3 pr-4">Value</th>
-                    <th className="pb-3">Expires</th>
+                    <th className="pb-3 pe-4 text-start">Code</th>
+                    <th className="pb-3 pe-4 text-start">Customer</th>
+                    <th className="pb-3 pe-4 text-start">Value</th>
+                    <th className="pb-3 text-start">Expires</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
                   {vouchers.map((v) => (
                     <tr key={v.voucher_id}>
-                      <td className="py-3 pr-4 font-mono font-semibold text-emerald-700">
+                      <td className="py-3 pe-4 font-mono font-extrabold" style={{ color: "var(--primary)" }}>
                         {v.promo_code}
                       </td>
-                      <td className="py-3 pr-4 text-slate-800">
+                      <td className="py-3 pe-4 font-semibold">
                         {v.customer_name || `Customer #${v.customer_id}`}
                       </td>
-                      <td className="py-3 pr-4 font-medium">
+                      <td className="py-3 pe-4 font-bold">
                         {v.is_percentage ? `${v.amount}% off` : `${v.amount.toFixed(2)} EGP`}
                       </td>
-                      <td className="py-3 text-slate-600">{v.expiry_date}</td>
+                      <td className="py-3" style={{ color: "var(--text-muted)" }}>{v.expiry_date}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -277,7 +294,7 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
             onSubmit={(e) => {
               e.preventDefault();
               if (!blCustomerId || !blReason.trim()) {
-                showError("Select an active customer and enter a reason.");
+                showError("Select an active customer and enter a reason.", -1);
                 return;
               }
               setConfirmBlacklistOpen(true);
@@ -285,13 +302,13 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
             className="space-y-4 p-5"
           >
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
                 Active Customer *
               </label>
               <select
                 value={blCustomerId}
                 onChange={(e) => setBlCustomerId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border px-3 py-2 text-sm"
               >
                 {activeCustomers.map((c) => (
                   <option key={c.customer_id} value={c.customer_id}>
@@ -302,14 +319,14 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Reason *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Reason *</label>
               <textarea
                 rows={3}
                 required
                 placeholder="Describe why this customer is being blacklisted..."
                 value={blReason}
                 onChange={(e) => setBlReason(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border px-3 py-2 text-sm"
               />
             </div>
 
@@ -328,29 +345,29 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
             {blacklisted.length === 0 ? (
               <EmptyState title="No blacklisted customers" />
             ) : (
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 text-xs font-semibold text-slate-500">
+              <table className="w-full text-start text-sm">
+                <thead className="border-b text-xs font-bold" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
                   <tr>
-                    <th className="pb-3 pr-4">Customer</th>
-                    <th className="pb-3 pr-4">Reason</th>
-                    <th className="pb-3 pr-4">Blacklisted By</th>
-                    <th className="pb-3 text-right">Action</th>
+                    <th className="pb-3 pe-4 text-start">Customer</th>
+                    <th className="pb-3 pe-4 text-start">Reason</th>
+                    <th className="pb-3 pe-4 text-start">Blacklisted By</th>
+                    <th className="pb-3 text-end">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
                   {blacklisted.map((b) => {
                     const isOwner = b.admin_id === currentUser.userId;
                     return (
                       <tr key={b.customer_id}>
-                        <td className="py-3 pr-4 font-semibold text-slate-900">
+                        <td className="py-3 pe-4 font-bold">
                           {b.customer_name}
-                          <div className="mt-0.5">
+                          <div className="mt-1">
                             <StatusBadge status="Blacklisted" />
                           </div>
                         </td>
-                        <td className="py-3 pr-4 text-slate-600">{b.reason}</td>
-                        <td className="py-3 pr-4 text-slate-600">{b.blacklisted_by}</td>
-                        <td className="py-3 text-right">
+                        <td className="py-3 pe-4" style={{ color: "var(--text-muted)" }}>{b.reason}</td>
+                        <td className="py-3 pe-4" style={{ color: "var(--text-muted)" }}>{b.blacklisted_by}</td>
+                        <td className="py-3 text-end">
                           {isOwner ? (
                             <Button
                               size="sm"
@@ -360,7 +377,7 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
                               <ShieldCheck className="h-3.5 w-3.5" /> Lift Blacklist
                             </Button>
                           ) : (
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                               Only {b.blacklisted_by} can lift
                             </span>
                           )}
@@ -375,7 +392,6 @@ function CustomersAdminContent({ currentUser }: { currentUser: SessionUser }) {
         </Card>
       </div>
 
-      {/* Confirm Blacklist Dialog (Req 3.1f) */}
       <ConfirmDialog
         open={confirmBlacklistOpen}
         onCancel={() => setConfirmBlacklistOpen(false)}

@@ -29,6 +29,7 @@ import type {
   BusinessSalesRow,
   BusinessStatus,
   BusinessType,
+  BusinessTypeCategories,
   CartItemRow,
   CustomerAddress,
   CustomerCard,
@@ -36,6 +37,7 @@ import type {
   CustomerOrderRow,
   CustomerProfile,
   CustomerVoucher,
+  DailyOrderTrendRow,
   DailyRevenueRow,
   FavoriteProductRow,
   OrderReconciliationIssue,
@@ -2143,11 +2145,17 @@ export const mockDb = {
         return {
           business_id: b.business_id,
           business_name: b.name,
+          description: b.description,
           business_type: b.business_type,
+          cuisine_type: b.cuisine_type,
+          food_category: b.food_category,
+          pharmacy_type: b.pharmacy_type,
           zone_name: z.zone_name,
           same_zone: true,
           avg_rating: r?.avg_rating ?? null,
           ratings_count: r?.ratings_count ?? 0,
+          opening_hour: b.opening_hour,
+          closing_hour: b.closing_hour,
           is_open_now: isBusinessOpen(b.opening_hour, b.closing_hour),
           expected_delivery_time: b.expected_delivery_time,
           priority,
@@ -2178,12 +2186,18 @@ export const mockDb = {
         return {
           business_id: b.business_id,
           business_name: b.name,
+          description: b.description,
           business_type: b.business_type,
+          cuisine_type: b.cuisine_type,
+          food_category: b.food_category,
+          pharmacy_type: b.pharmacy_type,
           zone_name: z.zone_name,
           same_zone: b.zone_id === addr.zone_id,
           zone_avg_delivery_time: zp?.avg_tracking_time ?? null,
           avg_rating: r?.avg_rating ?? null,
           ratings_count: r?.ratings_count ?? 0,
+          opening_hour: b.opening_hour,
+          closing_hour: b.closing_hour,
           is_open_now: isBusinessOpen(b.opening_hour, b.closing_hour),
           expected_delivery_time: b.expected_delivery_time,
         };
@@ -2210,12 +2224,18 @@ export const mockDb = {
         return {
           business_id: b.business_id,
           business_name: b.name,
+          description: b.description,
           business_type: b.business_type,
+          cuisine_type: b.cuisine_type,
+          food_category: b.food_category,
+          pharmacy_type: b.pharmacy_type,
           zone_name: z.zone_name,
           same_zone: addr ? b.zone_id === addr.zone_id : false,
           zone_avg_delivery_time: zp?.avg_tracking_time ?? null,
           avg_rating: r?.avg_rating ?? null,
           ratings_count: r?.ratings_count ?? 0,
+          opening_hour: b.opening_hour,
+          closing_hour: b.closing_hour,
           is_open_now: isBusinessOpen(b.opening_hour, b.closing_hour),
           expected_delivery_time: b.expected_delivery_time,
         };
@@ -2232,6 +2252,60 @@ export const mockDb = {
     return Array.from(cats).sort();
   },
 
+  async getCategoriesByBusinessType(): Promise<BusinessTypeCategories> {
+    const store = getStore();
+    const restCats = new Set<string>();
+    const pharmCats = new Set<string>();
+    const cuisines = new Set<string>();
+    const foodCategories = new Set<string>();
+
+    const activeBizById = new Map(
+      store.businesses.filter((b) => b.status === "Active").map((b) => [b.business_id, b])
+    );
+
+    for (const b of activeBizById.values()) {
+      if (b.business_type === "Restaurant") {
+        if (b.cuisine_type) cuisines.add(b.cuisine_type);
+        if (b.food_category) foodCategories.add(b.food_category);
+      }
+    }
+
+    for (const p of store.products) {
+      if (!p.is_available) continue;
+      const b = activeBizById.get(p.business_id);
+      if (!b) continue;
+      if (b.business_type === "Restaurant") restCats.add(p.category);
+      else if (b.business_type === "Pharmacy") pharmCats.add(p.category);
+    }
+
+    return {
+      Restaurant: Array.from(restCats).sort(),
+      Pharmacy: Array.from(pharmCats).sort(),
+      cuisines: Array.from(cuisines).sort(),
+      foodCategories: Array.from(foodCategories).sort(),
+    };
+  },
+
+  async getDailyOrdersTrend(): Promise<DailyOrderTrendRow[]> {
+    const store = getStore();
+    const map = new Map<string, { order_count: number; total_revenue: number }>();
+    for (const o of store.orders) {
+      if (o.status === "Cancelled") continue;
+      const day = o.order_date.slice(0, 10);
+      const cur = map.get(day) ?? { order_count: 0, total_revenue: 0 };
+      cur.order_count += 1;
+      cur.total_revenue = round2(cur.total_revenue + o.total_amount);
+      map.set(day, cur);
+    }
+    return Array.from(map.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([order_day, v]) => ({
+        order_day,
+        order_count: v.order_count,
+        total_revenue: v.total_revenue,
+      }));
+  },
+
   async getBusinessDetails(businessId: number): Promise<BusinessDetails | null> {
     const store = getStore();
     const b = store.businesses.find((bz) => bz.business_id === businessId);
@@ -2244,6 +2318,10 @@ export const mockDb = {
       business_name: b.name,
       description: b.description,
       link_website: b.link_website,
+      business_type: b.business_type,
+      cuisine_type: b.cuisine_type,
+      food_category: b.food_category,
+      pharmacy_type: b.pharmacy_type,
       zone_name: z.zone_name,
       zone_id: b.zone_id,
       opening_hour: b.opening_hour,

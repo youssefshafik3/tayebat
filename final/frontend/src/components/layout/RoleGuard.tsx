@@ -5,20 +5,14 @@
  * ---------------------------------------------------------------------------
  * Requirement 3.1(c):
  * "Pages of a user type open only for a signed-in user of that type."
- *
- * How it works:
- * When a user opens `/admin`, `/partner`, `/rider`, or `/customer`, this
- * component asks `/api/auth/session` who is currently signed in. If nobody is
- * signed in (or they belong to a different user type), it refuses access and
- * sends them back to the start page or their own home page.
  */
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShieldAlert } from "lucide-react";
 import { api } from "@/lib/apiClient";
 import { AppShell } from "./AppShell";
 import { Button, LoadingState } from "@/components/ui/Primitives";
+import { ASSETS } from "@/lib/assetMap";
 import type { SessionUser, UserRole } from "@/types/database";
 
 const HOME_BY_ROLE: Record<UserRole, string> = {
@@ -54,21 +48,42 @@ export function RoleGuard({
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <LoadingState label="Checking your session..." />
+      <div
+        className="min-h-screen flex items-center justify-center p-6"
+        style={{ backgroundColor: "var(--bg-page)" }}
+      >
+        <div className="w-full max-w-2xl">
+          <LoadingState
+            label="Checking your session..."
+            variant={allowedRole === "Rider" ? "scooter" : "bowl"}
+          />
+        </div>
       </div>
     );
   }
 
   if (!user || user.role !== allowedRole) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-        <div className="max-w-md w-full rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-            <ShieldAlert className="h-6 w-6" />
-          </div>
-          <h1 className="text-lg font-bold text-slate-900">Access Restricted</h1>
-          <p className="mt-2 text-sm text-slate-600">
+      <div
+        className="min-h-screen flex items-center justify-center p-4"
+        style={{ backgroundColor: "var(--bg-page)" }}
+      >
+        <div
+          className="max-w-md w-full rounded-2xl border p-8 text-center shadow-lg animate-modal-in"
+          style={{
+            backgroundColor: "var(--bg-card)",
+            borderColor: "var(--border-color)",
+            color: "var(--text-primary)",
+          }}
+        >
+          <img
+            src={ASSETS.errors["-3"]}
+            alt="Access restricted"
+            className="mx-auto mb-4 h-28 w-28 rounded-2xl object-cover border shadow-xs"
+            style={{ borderColor: "var(--danger-border)" }}
+          />
+          <h1 className="text-lg font-extrabold">Access Restricted</h1>
+          <p className="mt-2 text-sm" style={{ color: "var(--text-muted)" }}>
             {!user
               ? `Please sign in as a ${allowedRole} to view this page.`
               : `You are signed in as a ${user.role}. This section is only available to ${allowedRole} accounts.`}

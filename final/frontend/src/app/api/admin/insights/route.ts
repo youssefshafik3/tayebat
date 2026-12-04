@@ -23,6 +23,7 @@ export async function GET(req: NextRequest) {
       riderPerfSummary,
       topProducts,
       businessRatings,
+      dailyOrdersTrend,
     ] = await Promise.all([
       db.getZones(),
       db.getBusinessesPerZone(),
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
       db.getRiderPerformanceSummary(),
       db.getTopSellingProducts(),
       db.getBusinessRatingsSummary(),
+      db.getDailyOrdersTrend(),
     ]);
 
     const zoneOrderReports = await Promise.all(
@@ -48,6 +50,7 @@ export async function GET(req: NextRequest) {
       riderPerfSummary,
       topProducts,
       businessRatings,
+      dailyOrdersTrend,
     });
   } catch (err) {
     return serverErrorResponse(err);

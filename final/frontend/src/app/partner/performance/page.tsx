@@ -3,18 +3,16 @@
 /**
  * Partner Business Performance (Requirement 3.4d)
  * ---------------------------------------------------------------------------
- * - Sales Report (`BusinessSalesReport(business_id, from_date, to_date)`):
- *   shows which products bring revenue in the chosen period.
- * - Feedback Overview (`BusinessFeedbackOverview(business_id)`):
- *   shows average rating, total feedbacks, and 5-star down to 1-star counts.
+ * Animated KPI counters, growing revenue & star distribution bars, CSV export.
  */
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BarChart3, Star } from "lucide-react";
+import { BarChart3, Download, Star } from "lucide-react";
 import { RoleGuard } from "@/components/layout/RoleGuard";
 import { api } from "@/lib/apiClient";
 import {
+  AnimatedCounter,
   Button,
   Card,
   CardHeader,
@@ -22,6 +20,8 @@ import {
   LoadingState,
   PageHeader,
 } from "@/components/ui/Primitives";
+import { useThemeLang } from "@/components/providers/ThemeLanguageProvider";
+import { exportRowsToCsv, formatReviews } from "@/lib/formatters";
 import type {
   BusinessFeedbackOverview,
   BusinessSalesRow,
@@ -29,6 +29,7 @@ import type {
 } from "@/types/database";
 
 function PartnerPerformanceContent() {
+  const { lang } = useThemeLang();
   const [fromDate, setFromDate] = useState("2026-09-01");
   const [toDate, setToDate] = useState(new Date().toISOString().slice(0, 10));
   const [business, setBusiness] = useState<PartnerBusiness | null>(null);
@@ -59,7 +60,7 @@ function PartnerPerformanceContent() {
   if (!business) {
     return (
       <EmptyState
-        icon={<BarChart3 className="h-10 w-10" />}
+        icon={<BarChart3 className="h-8 w-8" />}
         title="No business registered yet"
         description="Register your business first to track product sales and customer feedback."
         action={
@@ -73,7 +74,9 @@ function PartnerPerformanceContent() {
 
   const totalRevenue = sales.reduce((acc, r) => acc + r.revenue_per_product, 0);
   const totalUnits = sales.reduce((acc, r) => acc + r.units_sold, 0);
+  const maxProdRev = Math.max(1, ...sales.map((s) => s.revenue_per_product));
   const fbTotal = Math.max(1, feedback?.number_of_feedbacks ?? 0);
+  const isPharmacy = business.business_type === "Pharmacy";
 
   const starRows = [
     { label: "5 stars", count: feedback?.five_star ?? 0 },
@@ -88,10 +91,24 @@ function PartnerPerformanceContent() {
       <PageHeader
         title="My Business Performance"
         description={`Revenue breakdown and customer sentiment for ${business.business_name}.`}
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              exportRowsToCsv(
+                `${business.business_name}-sales.csv`,
+                ["Product", "Units Sold", "Revenue EGP"],
+                sales.map((s) => [s.product_name, s.units_sold, s.revenue_per_product.toFixed(2)])
+              )
+            }
+          >
+            <Download className="h-3.5 w-3.5" /> Export Sales CSV
+          </Button>
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Product Sales Report */}
         <Card className="lg:col-span-7">
           <CardHeader
             title="Product Sales Report"
@@ -102,28 +119,37 @@ function PartnerPerformanceContent() {
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-2 py-1"
+                  className="rounded-lg border px-2 py-1"
                 />
                 <span>–</span>
                 <input
                   type="date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-2 py-1"
+                  className="rounded-lg border px-2 py-1"
                 />
               </div>
             }
           />
           <div className="p-5 space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/70">
-                <p className="text-xs font-semibold text-slate-500 uppercase">Units Sold</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">{totalUnits}</p>
+              <div className="rounded-2xl border p-4" style={{ backgroundColor: "var(--bg-soft)", borderColor: "var(--border-color)" }}>
+                <p className="text-[11px] font-extrabold uppercase" style={{ color: "var(--text-muted)" }}>Units Sold</p>
+                <p className="mt-1 text-2xl font-extrabold">
+                  <AnimatedCounter value={totalUnits} />
+                </p>
               </div>
-              <div className="rounded-xl bg-emerald-50 p-4 border border-emerald-200">
-                <p className="text-xs font-semibold text-emerald-700 uppercase">Total Revenue</p>
-                <p className="mt-1 text-2xl font-bold text-emerald-900">
-                  {totalRevenue.toFixed(2)} EGP
+              <div
+                className="rounded-2xl border p-4"
+                style={{
+                  backgroundColor: isPharmacy ? "var(--pharmacy-soft)" : "var(--primary-soft)",
+                  borderColor: isPharmacy ? "var(--pharmacy)" : "var(--primary)",
+                  color: isPharmacy ? "var(--pharmacy-text)" : "var(--primary-text-on-soft)",
+                }}
+              >
+                <p className="text-[11px] font-extrabold uppercase">Total Revenue</p>
+                <p className="mt-1 text-2xl font-extrabold">
+                  <AnimatedCounter value={totalRevenue} decimals={2} suffix=" EGP" />
                 </p>
               </div>
             </div>
@@ -134,52 +160,71 @@ function PartnerPerformanceContent() {
                 description="Try expanding your date range (seed orders are from September 2026)."
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 text-xs font-semibold text-slate-500">
-                    <tr>
-                      <th className="pb-3 pr-4">Product</th>
-                      <th className="pb-3 pr-4">Units Sold</th>
-                      <th className="pb-3">Revenue</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {sales.map((s) => (
-                      <tr key={s.product_id}>
-                        <td className="py-3 pr-4 font-semibold text-slate-900">{s.product_name}</td>
-                        <td className="py-3 pr-4">{s.units_sold}</td>
-                        <td className="py-3 font-semibold text-emerald-700">
-                          {s.revenue_per_product.toFixed(2)} EGP
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="space-y-2.5">
+                {sales.map((s) => {
+                  const pct = Math.round((s.revenue_per_product / maxProdRev) * 100);
+                  return (
+                    <div
+                      key={s.product_id}
+                      className="relative overflow-hidden rounded-xl border px-4 py-3"
+                      style={{ borderColor: "var(--border-subtle)" }}
+                    >
+                      <div
+                        className="pointer-events-none absolute inset-y-0 start-0 animate-bar-grow opacity-15"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: isPharmacy ? "var(--pharmacy)" : "var(--primary)",
+                        }}
+                      />
+                      <div className="relative flex items-center justify-between text-sm">
+                        <span className="font-bold">{s.product_name}</span>
+                        <div className="flex items-center gap-4">
+                          <span className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
+                            {s.units_sold} sold
+                          </span>
+                          <span
+                            className="font-extrabold"
+                            style={{ color: isPharmacy ? "var(--pharmacy)" : "var(--primary)" }}
+                          >
+                            {s.revenue_per_product.toFixed(2)} EGP
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
         </Card>
 
-        {/* Customer Feedback Overview */}
         <Card className="lg:col-span-5">
           <CardHeader
             title="Customer Feedback Overview"
             subtitle="What do customers think of your business?"
           />
           <div className="p-5 space-y-5">
-            <div className="flex items-center gap-4 rounded-xl bg-amber-50/70 border border-amber-200 p-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
-                <Star className="h-6 w-6 fill-amber-400 text-amber-500" />
+            <div
+              className="flex items-center gap-4 rounded-2xl border p-4"
+              style={{
+                backgroundColor: "var(--honey-soft)",
+                borderColor: "var(--honey-border)",
+              }}
+            >
+              <div
+                className="flex h-12 w-12 items-center justify-center rounded-xl"
+                style={{ backgroundColor: "var(--bg-card)" }}
+              >
+                <Star className="h-6 w-6" style={{ fill: "var(--honey)", color: "var(--honey)" }} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-slate-900">
+                <p className="text-2xl font-extrabold">
                   {feedback?.avg_rating !== null && feedback?.avg_rating !== undefined
                     ? `${feedback.avg_rating.toFixed(2)} / 5`
                     : "No ratings yet"}
                 </p>
-                <p className="text-xs text-slate-600">
-                  Based on {feedback?.number_of_feedbacks ?? 0} customer review
-                  {feedback?.number_of_feedbacks === 1 ? "" : "s"}
+                <p className="text-xs" style={{ color: "var(--honey-text)" }}>
+                  Based on {formatReviews(feedback?.number_of_feedbacks ?? 0, lang)}
                 </p>
               </div>
             </div>
@@ -191,14 +236,16 @@ function PartnerPerformanceContent() {
                   : 0;
                 return (
                   <div key={row.label} className="flex items-center gap-3 text-xs">
-                    <span className="w-14 font-medium text-slate-600">{row.label}</span>
-                    <div className="h-2.5 flex-1 rounded-full bg-slate-100 overflow-hidden">
+                    <span className="w-14 font-semibold" style={{ color: "var(--text-muted)" }}>
+                      {row.label}
+                    </span>
+                    <div className="h-2.5 flex-1 rounded-full overflow-hidden" style={{ backgroundColor: "var(--bg-soft)" }}>
                       <div
-                        className="h-full rounded-full bg-amber-400"
-                        style={{ width: `${pct}%` }}
+                        className="h-full rounded-full animate-bar-grow"
+                        style={{ width: `${pct}%`, backgroundColor: "var(--honey)" }}
                       />
                     </div>
-                    <span className="w-8 text-right font-semibold text-slate-700">{row.count}</span>
+                    <span className="w-8 text-end font-extrabold">{row.count}</span>
                   </div>
                 );
               })}

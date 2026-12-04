@@ -1,17 +1,386 @@
 @import "tailwindcss";
 
+/* ============================================================================
+   TAYEBAT DESIGN SYSTEM TOKENS
+   - Light Mode: Warm Tayebat Brand Palette (Cream #FAF3E3, Olive #5B6B2F,
+     Honey #E0A526, Dark Brown #2B2118, Terracotta #C4572F, Pharmacy Teal #1F5F5B)
+   - Dark Mode: Exact Screenshot Palette (#0F1512, #17201B, #1F2B24, #3DB57A,
+     #173026, #7BD9A5, #F2B84B on #2E2510, #F0506E, #E8EFEA, #97A69C, #2A3830)
+   ============================================================================ */
+
 :root {
-  --bg-page: #f8fafc;
-  --bg-card: #ffffff;
-  --text-primary: #0f172a;
-  --text-muted: #64748b;
-  --accent-primary: #059669;
-  --accent-warm: #d97706;
+  --bg-page: #FAF3E3;
+  --bg-card: #FFFFFF;
+  --bg-raised: #FFFDF8;
+  --bg-soft: #F3EBD8;
+  --bg-input: #FFFFFF;
+
+  --primary: #5B6B2F;
+  --primary-hover: #4A5824;
+  --primary-soft: #EBF0DB;
+  --primary-text-on-soft: #3B471C;
+
+  --honey: #E0A526;
+  --honey-soft: #FFF6DC;
+  --honey-text: #8C5C05;
+  --honey-border: #F2D78A;
+
+  --danger: #C4572F;
+  --danger-hover: #A64521;
+  --danger-soft: #FDECE6;
+  --danger-text: #8F3718;
+  --danger-border: #F0B6A2;
+
+  /* Teal reserved EXCLUSIVELY for Pharmacy sections & badges */
+  --pharmacy: #1F5F5B;
+  --pharmacy-hover: #174B48;
+  --pharmacy-soft: #E1F0EE;
+  --pharmacy-text: #154542;
+  --pharmacy-border: #A8D4CF;
+
+  --text-primary: #2B2118;
+  --text-muted: #6C5D4F;
+  --border-color: #E5D9C3;
+  --border-subtle: #EFE6D5;
+  --ring-glow: rgba(91, 107, 47, 0.22);
+  --pharmacy-glow: rgba(31, 95, 91, 0.24);
+}
+
+[data-theme="dark"] {
+  --bg-page: #0F1512;
+  --bg-card: #17201B;
+  --bg-raised: #1F2B24;
+  --bg-soft: #1B2620;
+  --bg-input: #141D18;
+
+  --primary: #3DB57A;
+  --primary-hover: #31A069;
+  --primary-soft: #173026;
+  --primary-text-on-soft: #7BD9A5;
+
+  --honey: #F2B84B;
+  --honey-soft: #2E2510;
+  --honey-text: #F2B84B;
+  --honey-border: #4D3D19;
+
+  --danger: #F0506E;
+  --danger-hover: #DC3D5B;
+  --danger-soft: #2F151D;
+  --danger-text: #FF8DA2;
+  --danger-border: #592534;
+
+  /* Teal reserved EXCLUSIVELY for Pharmacy sections & badges */
+  --pharmacy: #1F5F5B;
+  --pharmacy-hover: #287772;
+  --pharmacy-soft: #122E2C;
+  --pharmacy-text: #7BD4CE;
+  --pharmacy-border: #255753;
+
+  --text-primary: #E8EFEA;
+  --text-muted: #97A69C;
+  --border-color: #2A3830;
+  --border-subtle: #222E27;
+  --ring-glow: rgba(61, 181, 122, 0.24);
+  --pharmacy-glow: rgba(31, 95, 91, 0.35);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background-color: var(--bg-page);
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Tahoma", "Noto Sans Arabic", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Input & select baseline matching Light/Dark tokens */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--ring-glow);
+  outline: none;
+}
+
+/* ============================================================================
+   ANIMATIONS & MICRO-INTERACTIONS (from additional_notes.txt)
+   ============================================================================ */
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes staggerIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-stagger {
+  animation: staggerIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-soft) 25%,
+    var(--border-subtle) 50%,
+    var(--bg-soft) 75%
+  );
+  background-size: 800px 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+@keyframes heartPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.38); }
+  70% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+.animate-heart-pop {
+  animation: heartPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes cartBounce {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.24) rotate(-8deg); }
+  60% { transform: scale(0.95) rotate(4deg); }
+}
+
+.animate-cart-bounce {
+  animation: cartBounce 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes modalScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.93) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-modal-in {
+  animation: modalScaleIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes modalShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.animate-modal-shake {
+  animation: modalScaleIn 0.2s ease-out, modalShake 0.42s ease-in-out 0.14s;
+}
+
+@keyframes alertPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(196, 87, 47, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(196, 87, 47, 0);
+  }
+}
+
+.animate-alert-pulse {
+  animation: alertPulse 2s infinite;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-9px) rotate(3deg); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+@keyframes steamRise {
+  0% { transform: translateY(4px) scale(0.9); opacity: 0; }
+  45% { opacity: 0.7; }
+  100% { transform: translateY(-14px) scale(1.15); opacity: 0; }
+}
+
+.animate-steam {
+  animation: steamRise 2.4s ease-out infinite;
+}
+
+@keyframes logoDraw {
+  from {
+    opacity: 0;
+    transform: scale(0.84) rotate(-6deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-logo-in {
+  animation: logoDraw 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes barGrow {
+  from {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  to {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+}
+
+[dir="rtl"] .animate-bar-grow {
+  transform-origin: right;
+}
+
+.animate-bar-grow {
+  animation: barGrow 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translateY(-16px) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(110px) rotate(420deg) scale(0.7);
+    opacity: 0;
+  }
+}
+
+.animate-confetti {
+  animation: confettiFall 1.3s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes drawCheck {
+  from { stroke-dashoffset: 60; }
+  to { stroke-dashoffset: 0; }
+}
+
+.animate-draw-check {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 0;
+  animation: drawCheck 0.65s ease-out both;
+}
+
+@keyframes slideOutItem {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin: 0;
+  }
+}
+
+.animate-slide-out {
+  animation: slideOutItem 0.28s ease-in forwards;
+  overflow: hidden;
+}
+
+/* Micro-interaction button hover/press */
+.btn-micro {
+  transition: transform 0.16s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+.btn-micro:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.btn-micro:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Business card lift & soft glow */
+.biz-card {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.biz-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 26px -10px var(--ring-glow);
+  border-color: var(--primary);
+}
+.biz-card-pharmacy:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 26px -10px var(--pharmacy-glow);
+  border-color: var(--pharmacy);
+}
+
+/* Surface helpers using CSS variables */
+.surface-card {
+  background-color: var(--bg-card);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+.surface-raised {
+  background-color: var(--bg-raised);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+.surface-soft {
+  background-color: var(--bg-soft);
+  border-color: var(--border-subtle);
+}
+.text-ink {
+  color: var(--text-primary);
+}
+.text-muted {
+  color: var(--text-muted);
+}
+
+/* Print styles for Order Receipt */
+@media print {
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
 }
