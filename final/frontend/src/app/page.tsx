@@ -101,7 +101,6 @@ export default function StartPage() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [showPassword, setShowPassword] = useState(false);
   const [zones, setZones] = useState<Zone[]>([]);
-  const [dbMode, setDbMode] = useState<"mock" | "mssql">("mock");
   const [existingSession, setExistingSession] = useState<SessionUser | null>(null);
   const [formError, setFormError] = useState<{ msg: string; code?: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -124,7 +123,6 @@ export default function StartPage() {
 
   useEffect(() => {
     api.get<Zone[]>("/api/zones").then((res) => {
-      if (res.dbMode) setDbMode(res.dbMode);
       if (res.ok && res.data) {
         setZones(res.data);
         if (res.data.length > 0) setZoneId(String(res.data[0].zone_id));
@@ -305,31 +303,22 @@ export default function StartPage() {
 
             <div className="flex flex-wrap items-center gap-2">
               <span
-                title={
-                  dbMode === "mssql"
-                    ? L("Connected live to SQL Server Milestone 2 database", "متصل مباشرة بقاعدة بيانات SQL Server")
-                    : L("Seeded demo account environment using seed_data.sql", "شغال ببيانات تجريبية جاهزة من seed_data.sql")
-                }
+                title={L(
+                  "Connected live to the SQL Server Milestone 2 database",
+                  "متصل مباشرة بقاعدة بيانات SQL Server"
+                )}
                 className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold cursor-help"
-                style={
-                  dbMode === "mssql"
-                    ? {
-                        backgroundColor: "var(--primary-soft)",
-                        borderColor: "var(--primary)",
-                        color: "var(--primary-text-on-soft)",
-                      }
-                    : {
-                        backgroundColor: "var(--honey-soft)",
-                        borderColor: "var(--honey-border)",
-                        color: "var(--honey-text)",
-                      }
-                }
+                style={{
+                  backgroundColor: "var(--primary-soft)",
+                  borderColor: "var(--primary)",
+                  color: "var(--primary-text-on-soft)",
+                }}
               >
                 <span
                   className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: dbMode === "mssql" ? "var(--primary)" : "var(--honey)" }}
+                  style={{ backgroundColor: "var(--primary)" }}
                 />
-                {dbMode === "mssql" ? t("sqlServer") : t("demoAccount")}
+                {t("sqlServer")}
               </span>
 
               <button
@@ -570,7 +559,7 @@ export default function StartPage() {
             <Card className="p-5">
               <div className="flex items-center gap-2 text-sm font-bold" style={{ color: "var(--text-primary)" }}>
                 <Sparkles className="h-4 w-4" style={{ color: "var(--honey)" }} />
-                <span>{L("Try a Demo Account (seed_data.sql)", "حسابات تجريبية جاهزة")}</span>
+                <span>{L("Quick-Fill Seeded Accounts (seed_data.sql)", "حسابات جاهزة من قاعدة البيانات (seed_data.sql)")}</span>
               </div>
               <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
                 {L(

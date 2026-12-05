@@ -16,7 +16,6 @@ export const DICT: Record<string, { en: string; ar: string }> = {
     en: "Local Business Delivery & Fulfillment",
     ar: "منصة الطيبات لتوصيل المطاعم والصيدليات",
   },
-  demoAccount: { en: "Demo account", ar: "حساب تجريبي" },
   sqlServer: { en: "SQL Server", ar: "خادم SQL" },
   logout: { en: "Log out", ar: "خروج" },
   password: { en: "Password", ar: "كلمة السر" },

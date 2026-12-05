@@ -32,14 +32,12 @@ export function RoleGuard({
 }) {
   const { L, t } = useThemeLang();
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [dbMode, setDbMode] = useState<"mock" | "mssql">("mock");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     api.get<SessionUser | null>("/api/auth/session").then((res) => {
       if (!active) return;
-      if (res.dbMode) setDbMode(res.dbMode);
       setUser(res.data ?? null);
       setLoading(false);
     });
@@ -116,9 +114,5 @@ export function RoleGuard({
     );
   }
 
-  return (
-    <AppShell user={user} dbMode={dbMode}>
-      {children(user)}
-    </AppShell>
-  );
+  return <AppShell user={user}>{children(user)}</AppShell>;
 }

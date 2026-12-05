@@ -102,11 +102,9 @@ function getNavItems(role: UserRole): NavItem[] {
 
 export function AppShell({
   user,
-  dbMode,
   children,
 }: {
   user: SessionUser;
-  dbMode?: "mock" | "mssql";
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -533,27 +531,17 @@ export function AppShell({
                     </p>
                     <span
                       className="mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold"
-                      style={
-                        dbMode === "mssql"
-                          ? {
-                              backgroundColor: "var(--primary-soft)",
-                              borderColor: "var(--primary)",
-                              color: "var(--primary-text-on-soft)",
-                            }
-                          : {
-                              backgroundColor: "var(--honey-soft)",
-                              borderColor: "var(--honey-border)",
-                              color: "var(--honey-text)",
-                            }
-                      }
+                      style={{
+                        backgroundColor: "var(--primary-soft)",
+                        borderColor: "var(--primary)",
+                        color: "var(--primary-text-on-soft)",
+                      }}
                     >
                       <span
                         className="h-1.5 w-1.5 rounded-full"
-                        style={{
-                          backgroundColor: dbMode === "mssql" ? "var(--primary)" : "var(--honey)",
-                        }}
+                        style={{ backgroundColor: "var(--primary)" }}
                       />
-                      {dbMode === "mssql" ? t("sqlServer") : t("demoAccount")}
+                      {t("sqlServer")}
                     </span>
                   </div>
 
