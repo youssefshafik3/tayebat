@@ -2,9 +2,7 @@
 
 /**
  * Customer Favorites & Recommendations Page (Requirement 3.6b)
- * ---------------------------------------------------------------------------
- * - Quick "Add to Cart" button on every orderable favorite product & pick!
- * - Custom category artwork + smooth heart remove animation.
+ * Fully localized in English & polished Egyptian Arabic (RTL).
  */
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -32,7 +30,7 @@ import type {
 
 function FavoritesContent() {
   const { notifyResult } = useFeedback();
-  const { triggerCartBounce } = useThemeLang();
+  const { L, tCategory, egp, triggerCartBounce } = useThemeLang();
 
   const [favorites, setFavorites] = useState<FavoriteProductRow[]>([]);
   const [favoriteBusinesses, setFavoriteBusinesses] = useState<BrowseBusinessItem[]>([]);
@@ -80,34 +78,49 @@ function FavoritesContent() {
     if (res.ok) triggerCartBounce();
   }
 
-  if (loading) return <LoadingState label="Loading your favorites and recommendations..." />;
+  if (loading) {
+    return (
+      <LoadingState
+        label={L("Loading your favorites and recommendations...", "بنحمّل مفضلاتك وترشيحاتك...")}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Favorites & Personalized Picks"
-        description="Quick-order your saved items or explore recommended products in your active zone."
+        title={L("Favorites & Personalized Picks", "المفضلة وترشيحات مخصوص ليك")}
+        description={L(
+          "Quick-order your saved items or explore recommended products in your active zone.",
+          "اطلب حاجاتك المفضلة بضغطة واحدة أو استكشف منتجات مرشحة ليك في منطقتك."
+        )}
         actions={
           <Link href="/customer/cart">
             <Button size="sm">
-              <ShoppingCart className="h-4 w-4" /> View Cart
+              <ShoppingCart className="h-4 w-4" /> {L("View Cart", "عرض السلة")}
             </Button>
           </Link>
         }
       />
 
-      {/* Recommended Products Carousel */}
+      {/* Recommended Products */}
       <Card>
         <CardHeader
-          title="Recommended For You"
-          subtitle="Products in your active zone matching categories you enjoy that you haven't tried yet."
+          title={L("Recommended For You", "مقترح ليك مخصوص")}
+          subtitle={L(
+            "Products in your active zone matching categories you enjoy that you haven't tried yet.",
+            "منتجات في منطقتك من الفئات اللي بتحبها ولسه مجربتهاش."
+          )}
           action={<Sparkles className="h-5 w-5" style={{ color: "var(--honey)" }} />}
         />
         <div className="p-5">
           {recommended.length === 0 ? (
             <EmptyState
-              title="No recommendations yet"
-              description="Place an order so Tayebat can recommend new products in your favorite categories."
+              title={L("No recommendations yet", "لسه مفيش ترشيحات")}
+              description={L(
+                "Place an order so Tayebat can recommend new products in your favorite categories.",
+                "اعمل طلب واحد عشان الطيبات يرشّحلك منتجات جديدة من ذوقك."
+              )}
             />
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -136,7 +149,7 @@ function FavoritesContent() {
                           color: "var(--honey-text)",
                         }}
                       >
-                        {p.category}
+                        {tCategory(p.category)}
                       </span>
                       <h3 className="mt-1 font-extrabold text-sm truncate">{p.product_name}</h3>
                       <p className="text-xs truncate" style={{ color: "var(--text-muted)" }}>
@@ -149,7 +162,7 @@ function FavoritesContent() {
                     style={{ borderColor: "var(--border-subtle)" }}
                   >
                     <span className="font-extrabold text-sm" style={{ color: "var(--primary)" }}>
-                      {p.final_price.toFixed(2)} EGP
+                      {p.final_price.toFixed(2)} {egp}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <Button
@@ -157,12 +170,12 @@ function FavoritesContent() {
                         loading={addingId === p.product_id}
                         onClick={() => quickAddToCart(p.product_id)}
                       >
-                        <Plus className="h-3.5 w-3.5" /> Add
+                        <Plus className="h-3.5 w-3.5" /> {L("Add", "أضف")}
                       </Button>
                       {p.business_id && (
                         <Link href={`/customer/business/${p.business_id}`}>
                           <Button size="sm" variant="outline">
-                            Menu
+                            {L("Menu", "المنيو")}
                           </Button>
                         </Link>
                       )}
@@ -176,12 +189,17 @@ function FavoritesContent() {
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Favorite Products with Quick Add to Cart */}
+        {/* Favorite Products */}
         <Card>
-          <CardHeader title={`Favorite Products (${favorites.length})`} />
+          <CardHeader
+            title={L(`Favorite Products (${favorites.length})`, `منتجاتي المفضلة (${favorites.length})`)}
+          />
           <div className="p-5">
             {favorites.length === 0 ? (
-              <EmptyState icon={<Heart className="h-7 w-7" />} title="No favorite products yet" />
+              <EmptyState
+                icon={<Heart className="h-7 w-7" />}
+                title={L("No favorite products yet", "مفيش منتجات في المفضلة لسه")}
+              />
             ) : (
               <div className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
                 {favorites.map((fp) => (
@@ -205,13 +223,13 @@ function FavoritesContent() {
                           loading={addingId === fp.product_id}
                           onClick={() => quickAddToCart(fp.product_id)}
                         >
-                          <ShoppingCart className="h-3.5 w-3.5" /> Add
+                          <ShoppingCart className="h-3.5 w-3.5" /> {L("Add", "أضف")}
                         </Button>
                       )}
                       {fp.business_id && (
                         <Link href={`/customer/business/${fp.business_id}`}>
                           <Button size="sm" variant="outline">
-                            View
+                            {L("View", "عرض")}
                           </Button>
                         </Link>
                       )}
@@ -220,7 +238,7 @@ function FavoritesContent() {
                         variant="ghost"
                         onClick={() => handleRemoveFavorite(fp.product_id, "Product")}
                       >
-                        Remove
+                        {L("Remove", "حذف")}
                       </Button>
                     </div>
                   </div>
@@ -232,10 +250,18 @@ function FavoritesContent() {
 
         {/* Favorite Businesses */}
         <Card>
-          <CardHeader title={`Favorite Businesses (${favoriteBusinesses.length})`} />
+          <CardHeader
+            title={L(
+              `Favorite Businesses (${favoriteBusinesses.length})`,
+              `متاجري المفضلة (${favoriteBusinesses.length})`
+            )}
+          />
           <div className="p-5">
             {favoriteBusinesses.length === 0 ? (
-              <EmptyState icon={<Store className="h-7 w-7" />} title="No favorite businesses yet" />
+              <EmptyState
+                icon={<Store className="h-7 w-7" />}
+                title={L("No favorite businesses yet", "مفيش متاجر في المفضلة لسه")}
+              />
             ) : (
               <div className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
                 {favoriteBusinesses.map((fb) => {
@@ -262,7 +288,7 @@ function FavoritesContent() {
                       <div className="flex items-center gap-1.5">
                         <Link href={`/customer/business/${fb.business_id}`}>
                           <Button size="sm" variant={isPharm ? "pharmacy" : "outline"}>
-                            Open
+                            {L("Open", "دخول")}
                           </Button>
                         </Link>
                         <Button
@@ -270,7 +296,7 @@ function FavoritesContent() {
                           variant="ghost"
                           onClick={() => handleRemoveFavorite(fb.business_id, "Business")}
                         >
-                          Remove
+                          {L("Remove", "حذف")}
                         </Button>
                       </div>
                     </div>

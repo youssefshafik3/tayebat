@@ -2,16 +2,7 @@
 
 /**
  * Customer Home: Dedicated Restaurant vs. Pharmacy Explorer (3.5a, 3.6a, 3.6b)
- * ---------------------------------------------------------------------------
- * - Dedicated 2-card selector: Restaurants (Warm Olive/Honey) vs. Pharmacies
- *   (Exclusive Pharmacy Teal #1F5F5B) — no mixed list!
- * - Shows only categories belonging to the selected business type
- *   (backed by `Nearby_Businesses_By_Category`), plus cuisine & food-category
- *   chips for Restaurants.
- * - Live debounced search (`Search_Platform`) with highlighted matches.
- * - Open Now / Open 24h / Closed badges, animated favorite heart pop,
- *   "Recommended for you" carousel (`Recommended_Products`), and a dismissible
- *   first-time customer onboarding tour.
+ * Fully localized in English & polished Egyptian Arabic (RTL).
  */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -74,7 +65,7 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
 
 function CustomerHomeContent() {
   const { notifyResult } = useFeedback();
-  const { lang, t, triggerCartBounce } = useThemeLang();
+  const { lang, t, L, tCategory, egp, triggerCartBounce } = useThemeLang();
 
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [selectedType, setSelectedType] = useState<BusinessType>("Restaurant");
@@ -97,7 +88,6 @@ function CustomerHomeContent() {
   const [loading, setLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
 
-  // First-time customer onboarding tour
   const [tourStep, setTourStep] = useState<number | null>(null);
   const firstLoadRef = useRef(true);
 
@@ -120,7 +110,6 @@ function CustomerHomeContent() {
     }
   }
 
-  // Debounce live search
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm.trim());
@@ -214,7 +203,7 @@ function CustomerHomeContent() {
   if (loading) {
     return (
       <LoadingState
-        label="Loading restaurants & pharmacies near you..."
+        label={L("Loading restaurants & pharmacies near you...", "بنجيبلك المطاعم والصيدليات القريبة منك...")}
         variant={selectedType === "Pharmacy" ? "medicine" : "bowl"}
       />
     );
@@ -232,28 +221,39 @@ function CustomerHomeContent() {
 
   const tourSteps = [
     {
-      title: "1. Choose Restaurants or Pharmacies",
-      desc: "Switch between Restaurants and Pharmacies at the top to see dedicated categories and tailored styling.",
+      title: L("1. Choose Restaurants or Pharmacies", "1. اختار بين المطاعم أو الصيدليات"),
+      desc: L(
+        "Switch between Restaurants and Pharmacies at the top to see dedicated categories and tailored styling.",
+        "اختار من فوق مطاعم أو صيدليات عشان تشوف الفئات المخصصة لكل نوع لوحده."
+      ),
     },
     {
-      title: "2. Filter by Category or Live Search",
-      desc: "Click any category chip (backed by Nearby_Businesses_By_Category) or type to live-search active businesses in your zone.",
+      title: L("2. Filter by Category or Live Search", "2. فلتر بالفئة أو ابحث مباشرة"),
+      desc: L(
+        "Click any category chip or type to live-search active businesses in your zone.",
+        "اضغط على أي فئة أو اكتب اسم المكان عشان تلاقي الأماكن النشطة في منطقتك على طول."
+      ),
     },
     {
-      title: "3. Build Your Cart & Track Live ETAs",
-      desc: "Apply vouchers with instant savings previews at checkout and watch your rider on the live order stepper!",
+      title: L("3. Build Your Cart & Track Live ETAs", "3. جهّز سلتك وتابع طلبك لحظياً"),
+      desc: L(
+        "Apply vouchers with instant savings previews at checkout and watch your rider on the live order stepper!",
+        "استخدم قسائم الخصم وشوف هتوفّر كام قبل التأكيد، وتابع المندوب ووقت الوصول المتوقع!"
+      ),
     },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
-        title={`${lang === "ar" ? "أهلاً بك،" : "Welcome,"} ${profile?.customer_name ?? "Customer"}`}
-        description={
-          lang === "ar"
-            ? "اختر بين المطاعم والصيدليات واكتشف الفئات المتاحة في منطقتك."
-            : "Choose between local Restaurants and Pharmacies, then explore tailored categories in your zone."
-        }
+        title={L(
+          `Welcome, ${profile?.customer_name ?? "Customer"}`,
+          `أهلاً بيك يا ${profile?.customer_name ?? "عميلنا العزيز"}`
+        )}
+        description={L(
+          "Choose between local Restaurants and Pharmacies, then explore tailored categories in your zone.",
+          "اختار بين المطاعم والصيدليات القريبة منك، وتصفح الفئات المتاحة في منطقتك."
+        )}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/customer/cart">
@@ -263,7 +263,7 @@ function CustomerHomeContent() {
             </Link>
             <Link href="/customer/account">
               <Button size="sm" variant="outline">
-                <MapPin className="h-4 w-4" /> Change Address
+                <MapPin className="h-4 w-4" /> {L("Change Address", "تغيير العنوان")}
               </Button>
             </Link>
           </div>
@@ -284,7 +284,10 @@ function CustomerHomeContent() {
             <Compass className="mt-0.5 h-5 w-5 shrink-0" style={{ color: "var(--honey)" }} />
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wider opacity-80">
-                Quick Tour · Step {tourStep + 1} of {tourSteps.length}
+                {L(
+                  `Quick Tour · Step ${tourStep + 1} of ${tourSteps.length}`,
+                  `جولة سريعة · خطوة ${tourStep + 1} من ${tourSteps.length}`
+                )}
               </p>
               <p className="text-sm font-bold mt-0.5">{tourSteps[tourStep].title}</p>
               <p className="text-xs mt-0.5 opacity-90">{tourSteps[tourStep].desc}</p>
@@ -293,18 +296,18 @@ function CustomerHomeContent() {
           <div className="flex items-center gap-2">
             {tourStep < tourSteps.length - 1 ? (
               <Button size="sm" variant="secondary" onClick={() => setTourStep(tourStep + 1)}>
-                Next Tip
+                {L("Next Tip", "النصيحة اللي بعدها")}
               </Button>
             ) : (
               <Button size="sm" onClick={dismissTour}>
-                Got it!
+                {L("Got it!", "تمام، فهمت!")}
               </Button>
             )}
             <button
               type="button"
               onClick={dismissTour}
               className="rounded-lg p-1.5 opacity-70 hover:opacity-100 cursor-pointer"
-              aria-label="Skip tour"
+              aria-label={L("Skip tour", "تخطي الجولة")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -316,8 +319,11 @@ function CustomerHomeContent() {
         <AlertBanner
           variant="error"
           code={-3}
-          title="Account Blacklisted"
-          message="Your account is currently blacklisted, so creating new carts or checking out is disabled. Contact platform support."
+          title={L("Account Blacklisted", "الحساب محظور حالياً")}
+          message={L(
+            "Your account is currently blacklisted, so creating new carts or checking out is disabled. Contact platform support.",
+            "حسابك محظور حالياً، فمش هتقدر تعمل سلة جديدة أو تكمل طلبات. من فضلك تواصل مع الدعم الفني."
+          )}
         />
       )}
 
@@ -327,18 +333,18 @@ function CustomerHomeContent() {
           <div className="flex items-center gap-3.5">
             <img
               src={ASSETS.loading.pin}
-              alt="Active location"
+              alt={L("Active location", "العنوان الحالي")}
               className="h-11 w-11 rounded-xl object-cover border"
               style={{ borderColor: "var(--border-color)" }}
             />
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-                Active Delivery Address
+                {L("Active Delivery Address", "عنوان التوصيل الحالي")}
               </p>
               <p className="text-sm font-extrabold">
                 {profile?.active_address
                   ? `${profile.active_address} (${profile.active_zone})`
-                  : "No active address selected"}
+                  : L("No active address selected", "لسه مختارتش عنوان توصيل")}
               </p>
             </div>
           </div>
@@ -347,7 +353,7 @@ function CustomerHomeContent() {
             className="text-xs font-bold hover:underline whitespace-nowrap"
             style={{ color: "var(--primary)" }}
           >
-            Manage
+            {L("Manage", "إدارة")}
           </Link>
         </Card>
 
@@ -355,17 +361,17 @@ function CustomerHomeContent() {
           <div className="flex items-center gap-3.5">
             <img
               src={ASSETS.contents.wallet}
-              alt="Wallet"
+              alt={L("Wallet", "المحفظة")}
               className="h-11 w-11 rounded-xl object-cover border"
               style={{ borderColor: "var(--border-color)" }}
             />
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-                Wallet Balance
+                {L("Wallet Balance", "رصيد المحفظة")}
               </p>
               <p className="text-base font-extrabold flex items-center gap-1">
                 <Wallet className="h-4 w-4" style={{ color: "var(--honey)" }} />
-                <AnimatedCounter value={profile?.wallet_balance ?? 0} decimals={2} suffix=" EGP" />
+                <AnimatedCounter value={profile?.wallet_balance ?? 0} decimals={2} suffix={` ${egp}`} />
               </p>
             </div>
           </div>
@@ -373,13 +379,12 @@ function CustomerHomeContent() {
         </Card>
       </div>
 
-      {/* DEDICATED 2-CARD SELECTOR: RESTAURANTS vs. PHARMACIES (No mixed list) */}
+      {/* DEDICATED 2-CARD SELECTOR: RESTAURANTS vs. PHARMACIES */}
       <div className="space-y-2.5">
         <p className="text-xs font-extrabold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
           {t("chooseService")}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          {/* Restaurants Card */}
           <button
             type="button"
             onClick={() => handleSelectType("Restaurant")}
@@ -394,7 +399,7 @@ function CustomerHomeContent() {
             <div className="flex items-center gap-4">
               <img
                 src={ASSETS.businessType.Restaurant}
-                alt="Restaurants"
+                alt={t("restaurants")}
                 className="h-16 w-16 shrink-0 rounded-2xl object-cover border shadow-xs transition-transform group-hover:scale-105"
                 style={{ borderColor: !isPharmacy ? "var(--primary)" : "var(--border-color)" }}
               />
@@ -408,7 +413,7 @@ function CustomerHomeContent() {
                       className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
                       style={{ backgroundColor: "var(--primary)" }}
                     >
-                      Selected
+                      {L("Selected", "مختار")}
                     </span>
                   )}
                 </div>
@@ -416,13 +421,15 @@ function CustomerHomeContent() {
                   {t("restaurantsSub")}
                 </p>
                 <p className="mt-1.5 text-[11px] font-bold" style={{ color: "var(--primary-text-on-soft)" }}>
-                  {categoriesByType.Restaurant.length} food categories available
+                  {L(
+                    `${categoriesByType.Restaurant.length} food categories available`,
+                    `${categoriesByType.Restaurant.length} فئات أكل متاحة`
+                  )}
                 </p>
               </div>
             </div>
           </button>
 
-          {/* Pharmacies Card (Exclusive Teal #1F5F5B Theme!) */}
           <button
             type="button"
             onClick={() => handleSelectType("Pharmacy")}
@@ -437,7 +444,7 @@ function CustomerHomeContent() {
             <div className="flex items-center gap-4">
               <img
                 src={ASSETS.businessType.Pharmacy}
-                alt="Pharmacies"
+                alt={t("pharmacies")}
                 className="h-16 w-16 shrink-0 rounded-2xl object-cover border shadow-xs transition-transform group-hover:scale-105"
                 style={{ borderColor: isPharmacy ? "var(--pharmacy)" : "var(--border-color)" }}
               />
@@ -451,7 +458,7 @@ function CustomerHomeContent() {
                       className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
                       style={{ backgroundColor: "var(--pharmacy)" }}
                     >
-                      Selected
+                      {L("Selected", "مختار")}
                     </span>
                   )}
                 </div>
@@ -459,7 +466,10 @@ function CustomerHomeContent() {
                   {t("pharmaciesSub")}
                 </p>
                 <p className="mt-1.5 text-[11px] font-bold" style={{ color: "var(--pharmacy-text)" }}>
-                  {categoriesByType.Pharmacy.length} pharmacy categories available
+                  {L(
+                    `${categoriesByType.Pharmacy.length} pharmacy categories available`,
+                    `${categoriesByType.Pharmacy.length} فئات صيدلية متاحة`
+                  )}
                 </p>
               </div>
             </div>
@@ -487,8 +497,14 @@ function CustomerHomeContent() {
               }}
               placeholder={
                 isPharmacy
-                  ? `Live search pharmacies in ${profile?.active_zone || "your zone"} (e.g. Seif Pharmacy)...`
-                  : `Live search restaurants in ${profile?.active_zone || "your zone"} (e.g. Koshary, Pizza)...`
+                  ? L(
+                      `Live search pharmacies in ${profile?.active_zone || "your zone"} (e.g. Seif Pharmacy)...`,
+                      `دوّر في صيدليات ${profile?.active_zone || "منطقتك"} (مثلاً: Seif Pharmacy)...`
+                    )
+                  : L(
+                      `Live search restaurants in ${profile?.active_zone || "your zone"} (e.g. Koshary, Pizza)...`,
+                      `دوّر في مطاعم ${profile?.active_zone || "منطقتك"} (مثلاً: Koshary, Pizza)...`
+                    )
               }
               className="w-full rounded-xl border ps-10 pe-4 py-2.5 text-sm"
             />
@@ -510,10 +526,12 @@ function CustomerHomeContent() {
           )}
         </div>
 
-        {/* Dedicated Product Categories for Selected Business Type (Nearby_Businesses_By_Category) */}
+        {/* Dedicated Product Categories */}
         <div>
           <p className="mb-2.5 text-xs font-extrabold uppercase tracking-wider" style={{ color: activeTextOnSoft }}>
-            {isPharmacy ? "Pharmacy Product Categories" : "Restaurant Product Categories"}
+            {isPharmacy
+              ? L("Pharmacy Product Categories", "فئات منتجات الصيدليات")
+              : L("Restaurant Product Categories", "فئات أكل المطاعم")}
           </p>
           <div className="flex flex-wrap gap-2">
             {typeCategories.map((cat, idx) => {
@@ -533,17 +551,17 @@ function CustomerHomeContent() {
                 >
                   <img
                     src={getCategoryAsset(cat, selectedType)}
-                    alt={cat}
+                    alt={tCategory(cat)}
                     className="h-6 w-6 rounded-full object-cover border border-white/40"
                   />
-                  <span>{cat}</span>
+                  <span>{tCategory(cat)}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Restaurant-only Cuisine & Food Category Chips */}
+        {/* Restaurant-only Cuisine & Style Chips */}
         {!isPharmacy && (categoriesByType.cuisines.length > 0 || categoriesByType.foodCategories.length > 0) && (
           <div
             className="pt-3 border-t flex flex-wrap items-center gap-x-6 gap-y-2.5"
@@ -552,7 +570,7 @@ function CustomerHomeContent() {
             {categoriesByType.cuisines.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-bold uppercase me-1" style={{ color: "var(--text-muted)" }}>
-                  Cuisine:
+                  {L("Cuisine:", "المطبخ:")}
                 </span>
                 {categoriesByType.cuisines.map((c) => {
                   const active = selectedCuisine === c;
@@ -568,7 +586,7 @@ function CustomerHomeContent() {
                       }}
                       className="btn-micro rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer"
                     >
-                      {c}
+                      {tCategory(c)}
                     </button>
                   );
                 })}
@@ -578,7 +596,7 @@ function CustomerHomeContent() {
             {categoriesByType.foodCategories.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-bold uppercase me-1" style={{ color: "var(--text-muted)" }}>
-                  Style:
+                  {L("Style:", "النوع:")}
                 </span>
                 {categoriesByType.foodCategories.map((fc) => {
                   const active = selectedFoodCat === fc;
@@ -594,7 +612,7 @@ function CustomerHomeContent() {
                       }}
                       className="btn-micro rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer"
                     >
-                      {fc}
+                      {tCategory(fc)}
                     </button>
                   );
                 })}
@@ -618,7 +636,7 @@ function CustomerHomeContent() {
           </h2>
           {selectedCategory && (
             <span className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
-              Category: <strong>{selectedCategory}</strong>
+              {L("Category:", "الفئة:")} <strong>{tCategory(selectedCategory)}</strong>
             </span>
           )}
         </div>
@@ -626,11 +644,21 @@ function CustomerHomeContent() {
         {businesses.length === 0 ? (
           <EmptyState
             image={isPharmacy ? ASSETS.loading.medicine : ASSETS.loading.bowl}
-            title={`No matching active ${isPharmacy ? "pharmacies" : "restaurants"} found`}
+            title={
+              isPharmacy
+                ? L("No matching active pharmacies found", "ما لقيناش صيدليات مطابقة للبحث")
+                : L("No matching active restaurants found", "ما لقيناش مطاعم مطابقة للبحث")
+            }
             description={
               debouncedSearch
-                ? `Name search returns active ${isPharmacy ? "pharmacies" : "restaurants"} inside your active zone (${profile?.active_zone || "none"}). Try another keyword or browse by category.`
-                : `No active ${isPharmacy ? "pharmacies" : "restaurants"} match the current filter. Try clearing your filter or switching your active address.`
+                ? L(
+                    `Name search returns active ${isPharmacy ? "pharmacies" : "restaurants"} inside your active zone (${profile?.active_zone || "none"}). Try another keyword or browse by category.`,
+                    `البحث بالاسم بيظهر ${isPharmacy ? "الصيدليات" : "المطاعم"} النشطة جوا منطقتك (${profile?.active_zone || "غير محددة"}). جرّب كلمة تانية أو اختار فئة.`
+                  )
+                : L(
+                    `No active ${isPharmacy ? "pharmacies" : "restaurants"} match the current filter. Try clearing your filter or switching your active address.`,
+                    `مفيش ${isPharmacy ? "صيدليات" : "مطاعم"} نشطة مطابقة للفلتر ده. جرّب تمسح الفلاتر أو تغيّر عنوان التوصيل.`
+                  )
             }
           />
         ) : (
@@ -651,7 +679,6 @@ function CustomerHomeContent() {
                   }`}
                 >
                   <div>
-                    {/* Visual Header Strip */}
                     <div className="relative h-32 w-full overflow-hidden border-b" style={{ borderColor: "var(--border-subtle)" }}>
                       <img
                         src={thumb}
@@ -660,30 +687,28 @@ function CustomerHomeContent() {
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
 
-                      {/* Open Now / Open 24h / Closed badge */}
                       <div className="absolute top-2.5 start-2.5 flex items-center gap-1.5">
                         {b.is_open_now !== undefined && (
                           <StatusBadge
                             status={
                               b.is_open_now
                                 ? hoursLabel.includes("24")
-                                  ? t("open24h")
-                                  : t("openNow")
-                                : t("closedNow")
+                                  ? "Open 24h"
+                                  : "Open now"
+                                : "Closed"
                             }
                           />
                         )}
                         {isPharmacy && <StatusBadge status="Pharmacy" />}
                       </div>
 
-                      {/* Animated Heart Favorite Button */}
                       <button
                         type="button"
                         onClick={() => toggleFavBusiness(b.business_id)}
                         className={`absolute top-2.5 end-2.5 rounded-full bg-white/90 p-2 shadow-sm cursor-pointer transition-transform hover:scale-110 ${
                           poppedHeartId === b.business_id ? "animate-heart-pop" : ""
                         }`}
-                        aria-label="Toggle favorite business"
+                        aria-label={L("Toggle favorite business", "إضافة أو إزالة من المفضلة")}
                       >
                         <Heart
                           className="h-4 w-4 transition-colors"
@@ -694,21 +719,21 @@ function CustomerHomeContent() {
                         />
                       </button>
 
-                      {/* Business Name on Banner */}
                       <div className="absolute bottom-2.5 inset-x-3">
                         <h3 className="text-base font-extrabold text-white drop-shadow-xs truncate">
                           <HighlightMatch text={b.business_name} query={debouncedSearch} />
                         </h3>
                         <p className="text-[11px] text-white/85 truncate">
                           {isPharmacy
-                            ? `${b.pharmacy_type || "Retail"} Pharmacy`
-                            : [b.cuisine_type, b.food_category].filter(Boolean).join(" · ") || "Restaurant"}{" "}
+                            ? L(`${b.pharmacy_type || "Retail"} Pharmacy`, `صيدلية ${tCategory(b.pharmacy_type || "Retail")}`)
+                            : [b.cuisine_type && tCategory(b.cuisine_type), b.food_category && tCategory(b.food_category)]
+                                .filter(Boolean)
+                                .join(" · ") || L("Restaurant", "مطعم")}{" "}
                           · {b.zone_name || profile?.active_zone}
                         </p>
                       </div>
                     </div>
 
-                    {/* Metadata Badges */}
                     <div className="p-4 space-y-2.5">
                       {b.description && (
                         <p className="text-xs line-clamp-2" style={{ color: "var(--text-muted)" }}>
@@ -750,7 +775,7 @@ function CustomerHomeContent() {
                             {b.avg_rating.toFixed(1)} ({formatReviews(b.ratings_count ?? 0, lang)})
                           </span>
                         ) : (
-                          <span style={{ color: "var(--text-muted)" }}>New</span>
+                          <span style={{ color: "var(--text-muted)" }}>{L("New", "جديد")}</span>
                         )}
                       </div>
 
@@ -758,9 +783,9 @@ function CustomerHomeContent() {
                         <span className="inline-flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5" />
                           {b.expected_delivery_time
-                            ? `~${b.expected_delivery_time} min`
+                            ? L(`~${b.expected_delivery_time} min`, `حوالي ${b.expected_delivery_time} دقيقة`)
                             : b.zone_avg_delivery_time
-                            ? `~${b.zone_avg_delivery_time} min zone avg`
+                            ? L(`~${b.zone_avg_delivery_time} min zone avg`, `متوسط ${b.zone_avg_delivery_time} دقيقة`)
                             : hoursLabel}
                         </span>
                         <span className="font-semibold">{hoursLabel}</span>
@@ -787,7 +812,7 @@ function CustomerHomeContent() {
         )}
       </div>
 
-      {/* Recommended For You Carousel (Recommended_Products - Req 3.6b) */}
+      {/* Recommended For You Carousel */}
       {recommended.length > 0 && (
         <Card className="p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -797,7 +822,10 @@ function CustomerHomeContent() {
                 {t("recommendedForYou")}
               </h2>
               <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
-                Personalized picks in {profile?.active_zone || "your zone"} based on categories you love.
+                {L(
+                  `Personalized picks in ${profile?.active_zone || "your zone"} based on categories you love.`,
+                  `ترشيحات ليك في ${profile?.active_zone || "منطقتك"} بناءً على الأصناف اللي بتحبها.`
+                )}
               </p>
             </div>
             <Link
@@ -805,7 +833,7 @@ function CustomerHomeContent() {
               className="text-xs font-bold hover:underline"
               style={{ color: "var(--primary)" }}
             >
-              View all
+              {L("View all", "شوف الكل")}
             </Link>
           </div>
 
@@ -834,7 +862,7 @@ function CustomerHomeContent() {
                         color: "var(--honey-text)",
                       }}
                     >
-                      {p.category}
+                      {tCategory(p.category)}
                     </span>
                     <p className="mt-1 text-sm font-bold truncate">{p.product_name}</p>
                     <p className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
@@ -844,10 +872,10 @@ function CustomerHomeContent() {
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t" style={{ borderColor: "var(--border-subtle)" }}>
                   <span className="text-sm font-extrabold" style={{ color: "var(--primary)" }}>
-                    {p.final_price.toFixed(2)} EGP
+                    {p.final_price.toFixed(2)} {egp}
                   </span>
                   <Button size="sm" onClick={() => quickAddRecommended(p.product_id)}>
-                    <Plus className="h-3.5 w-3.5" /> Add
+                    <Plus className="h-3.5 w-3.5" /> {L("Add", "أضف")}
                   </Button>
                 </div>
               </div>

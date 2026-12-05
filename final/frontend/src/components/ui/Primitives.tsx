@@ -11,6 +11,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2, Star, X } from "lucide-react";
 import { ASSETS } from "@/lib/assetMap";
+import { useThemeLang } from "@/components/providers/ThemeLanguageProvider";
 
 export function Card({
   children,
@@ -29,7 +30,7 @@ export function Card({
         color: "var(--text-primary)",
         ...style,
       }}
-      className={`rounded-2xl border shadow-xs transition-colors ${className}`}
+      className={`tayebat-card rounded-2xl border transition-colors ${className}`}
     >
       {children}
     </div>
@@ -48,14 +49,14 @@ export function CardHeader({
   return (
     <div
       style={{ borderColor: "var(--border-subtle)" }}
-      className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4"
+      className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-5"
     >
       <div>
         <h2 className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
           {title}
         </h2>
         {subtitle && (
-          <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-1 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
             {subtitle}
           </p>
         )}
@@ -75,16 +76,16 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1
-          className="text-2xl font-extrabold tracking-tight"
+          className="text-2xl sm:text-[26px] font-extrabold tracking-tight"
           style={{ color: "var(--text-primary)" }}
         >
           {title}
         </h1>
         {description && (
-          <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-1.5 text-sm leading-relaxed" style={{ color: "var(--text-muted)" }}>
             {description}
           </p>
         )}
@@ -161,6 +162,7 @@ export function Button({
 }
 
 export function StatusBadge({ status }: { status: string }) {
+  const { tStatus } = useThemeLang();
   const s = status.toLowerCase();
   let style: React.CSSProperties = {
     backgroundColor: "var(--bg-soft)",
@@ -168,31 +170,31 @@ export function StatusBadge({ status }: { status: string }) {
     borderColor: "var(--border-color)",
   };
 
-  if (["active", "delivered", "unused", "open", "open now", "open 24h", "available", "healthy"].includes(s)) {
+  if (["active", "delivered", "unused", "open", "open now", "open 24h", "available", "healthy", "نشط", "تم التوصيل", "مفتوح دلوقتي", "مفتوح 24 ساعة", "متاح"].includes(s)) {
     style = {
       backgroundColor: "var(--primary-soft)",
       color: "var(--primary-text-on-soft)",
       borderColor: "var(--primary)",
     };
-  } else if (["pharmacy"].includes(s)) {
+  } else if (["pharmacy", "صيدلية"].includes(s)) {
     style = {
       backgroundColor: "var(--pharmacy-soft)",
       color: "var(--pharmacy-text)",
       borderColor: "var(--pharmacy-border)",
     };
-  } else if (["pending", "placed", "assigned", "in progress", "super admin", "zone admin", "restaurant"].includes(s)) {
+  } else if (["pending", "placed", "assigned", "in progress", "super admin", "zone admin", "restaurant", "قيد المراجعة", "تم الطلب", "اتعيّن مندوب", "جاري التجهيز", "مدير عام", "مدير منطقة", "مطعم"].includes(s)) {
     style = {
       backgroundColor: "var(--honey-soft)",
       color: "var(--honey-text)",
       borderColor: "var(--honey-border)",
     };
-  } else if (["picked up"].includes(s)) {
+  } else if (["picked up", "اتسلّم للمندوب"].includes(s)) {
     style = {
       backgroundColor: "var(--pharmacy-soft)",
       color: "var(--pharmacy-text)",
       borderColor: "var(--pharmacy-border)",
     };
-  } else if (["suspended", "blacklisted", "cancelled", "closed", "unavailable", "rejected"].includes(s)) {
+  } else if (["suspended", "blacklisted", "cancelled", "closed", "unavailable", "rejected", "موقوف", "محظور", "ملغي", "مقفول", "غير متاح", "مرفوض"].includes(s)) {
     style = {
       backgroundColor: "var(--danger-soft)",
       color: "var(--danger-text)",
@@ -205,7 +207,7 @@ export function StatusBadge({ status }: { status: string }) {
       style={style}
       className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap transition-colors duration-300"
     >
-      {status}
+      {tStatus(status)}
     </span>
   );
 }
@@ -235,12 +237,14 @@ export function SkeletonCard({ count = 3 }: { count?: number }) {
 }
 
 export function LoadingState({
-  label = "Loading data...",
+  label,
   variant = "bowl",
 }: {
   label?: string;
   variant?: "bowl" | "scooter" | "medicine";
 }) {
+  const { L } = useThemeLang();
+  const displayLabel = label ?? L("Loading data...", "بنحمّل البيانات...");
   const imgSrc =
     variant === "scooter"
       ? ASSETS.loading.scooter
@@ -254,7 +258,7 @@ export function LoadingState({
         <div className="relative">
           <img
             src={imgSrc}
-            alt="Loading"
+            alt={L("Loading", "جاري التحميل")}
             className="h-16 w-16 rounded-2xl object-cover shadow-md animate-float-slow border"
             style={{ borderColor: "var(--border-color)" }}
           />
@@ -264,7 +268,7 @@ export function LoadingState({
           />
         </div>
         <p className="text-sm font-semibold" style={{ color: "var(--text-muted)" }}>
-          {label}
+          {displayLabel}
         </p>
       </div>
       <SkeletonCard count={3} />
@@ -403,7 +407,7 @@ export function ConfirmDialog({
   onConfirm,
   title,
   consequence,
-  confirmLabel = "Confirm",
+  confirmLabel,
   loading = false,
   children,
 }: {
@@ -416,6 +420,7 @@ export function ConfirmDialog({
   loading?: boolean;
   children?: React.ReactNode;
 }) {
+  const { L } = useThemeLang();
   if (!open) return null;
   return (
     <Modal open={open} onClose={onCancel} title={title} destructive>
@@ -433,17 +438,19 @@ export function ConfirmDialog({
             style={{ color: "var(--danger)" }}
           />
           <div>
-            <p className="font-bold">This action cannot be undone.</p>
+            <p className="font-bold">
+              {L("This action cannot be undone.", "الإجراء ده مش ممكن الرجوع فيه.")}
+            </p>
             <p className="mt-1 opacity-90">{consequence}</p>
           </div>
         </div>
         {children}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onCancel} disabled={loading}>
-            Cancel
+            {L("Cancel", "إلغاء")}
           </Button>
           <Button type="button" variant="danger" onClick={onConfirm} loading={loading}>
-            {confirmLabel}
+            {confirmLabel ?? L("Confirm", "تأكيد")}
           </Button>
         </div>
       </div>

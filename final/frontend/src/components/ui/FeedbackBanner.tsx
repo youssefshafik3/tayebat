@@ -11,6 +11,7 @@
 import React, { createContext, useCallback, useContext, useState } from "react";
 import { AlertCircle, CheckCircle2, Info, AlertTriangle, X } from "lucide-react";
 import { getErrorAsset } from "@/lib/assetMap";
+import { useThemeLang } from "@/components/providers/ThemeLanguageProvider";
 
 interface FeedbackMessage {
   id: number;
@@ -28,6 +29,7 @@ interface FeedbackContextValue {
 const FeedbackContext = createContext<FeedbackContextValue | null>(null);
 
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
+  const { tMsg, L } = useThemeLang();
   const [items, setItems] = useState<FeedbackMessage[]>([]);
 
   const push = useCallback((type: "success" | "error", text: string, code?: number) => {
@@ -50,10 +52,10 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   return (
     <FeedbackContext.Provider value={{ showSuccess, showError, notifyResult }}>
       {children}
-      {/* Floating notification stack in bottom-end (RTL aware) */}
+      {/* Floating notification stack in top-end below navbar (RTL aware) */}
       <div
         aria-live="polite"
-        className="no-print fixed bottom-4 end-4 z-50 flex max-w-md flex-col gap-2.5 pointer-events-none"
+        className="no-print fixed top-20 end-5 z-50 flex max-w-md flex-col gap-2.5 pointer-events-none"
       >
         {items.map((item) => {
           const errArt = item.type === "error" ? getErrorAsset(item.code) : null;
@@ -79,12 +81,14 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
               ) : (
                 <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "var(--danger)" }} />
               )}
-              <p className="flex-1 text-sm font-medium leading-snug">{item.text}</p>
+              <p className="flex-1 text-sm font-medium leading-snug">
+                {tMsg(item.text, item.code)}
+              </p>
               <button
                 type="button"
                 onClick={() => setItems((prev) => prev.filter((x) => x.id !== item.id))}
                 className="rounded-lg p-1 opacity-70 hover:opacity-100 cursor-pointer"
-                aria-label="Dismiss message"
+                aria-label={L("Dismiss message", "إغلاق الرسالة")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -118,6 +122,7 @@ export function AlertBanner({
   code?: number;
   pulse?: boolean;
 }) {
+  const { tMsg } = useThemeLang();
   const styleMap = {
     success: {
       bg: "var(--primary-soft)",
@@ -170,7 +175,7 @@ export function AlertBanner({
       )}
       <div className="flex-1">
         {title && <p className="font-bold mb-0.5">{title}</p>}
-        <p className="leading-relaxed">{message}</p>
+        <p className="leading-relaxed">{tMsg(message, code)}</p>
       </div>
     </div>
   );

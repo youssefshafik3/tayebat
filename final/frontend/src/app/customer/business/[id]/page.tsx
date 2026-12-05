@@ -2,11 +2,7 @@
 
 /**
  * Business Details & Product Ordering Page (Requirements 3.5d, 3.6a, 3.6b)
- * ---------------------------------------------------------------------------
- * - Pharmacy Teal (#1F5F5B) theme automatically applied when viewing a Pharmacy.
- * - Sticky category tabs for filtering the menu cleanly.
- * - Fixes "00:00 – 00:00" to "Open 24h" (BR-6).
- * - Quantity stepper (1–10) with limit notification + flying cart bounce feedback.
+ * Fully localized in English & polished Egyptian Arabic (RTL).
  */
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -14,6 +10,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
   Clock,
   Globe,
   Heart,
@@ -46,7 +43,7 @@ function BusinessDetailContent() {
   const params = useParams<{ id: string }>();
   const businessId = params.id;
   const { notifyResult, showError } = useFeedback();
-  const { lang, triggerCartBounce } = useThemeLang();
+  const { lang, L, tCategory, egp, triggerCartBounce } = useThemeLang();
 
   const [details, setDetails] = useState<BusinessDetails | null>(null);
   const [products, setProducts] = useState<PublicProduct[]>([]);
@@ -60,6 +57,22 @@ function BusinessDetailContent() {
 
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [notes, setNotes] = useState<Record<number, string>>({});
+  const [cartSummary, setCartSummary] = useState<{ count: number; subtotal: number }>({
+    count: 0,
+    subtotal: 0,
+  });
+
+  const loadCartSummary = useCallback(async () => {
+    const res = await api.get<{
+      items?: { quantity: number }[];
+      breakdown?: { subtotal: number };
+    }>("/api/customer/cart");
+    if (res.ok && res.data) {
+      const count = (res.data.items ?? []).reduce((sum, i) => sum + (i.quantity ?? 0), 0);
+      const subtotal = res.data.breakdown?.subtotal ?? 0;
+      setCartSummary({ count, subtotal });
+    }
+  }, []);
 
   const loadData = useCallback(async () => {
     const res = await api.get<{
@@ -82,7 +95,8 @@ function BusinessDetailContent() {
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+    loadCartSummary();
+  }, [loadData, loadCartSummary]);
 
   async function toggleFavorite(itemId: number, itemType: "Business" | "Product") {
     setPoppedId(itemId);
@@ -99,7 +113,10 @@ function BusinessDetailContent() {
     const cur = quantities[productId] ?? 1;
     const next = cur + delta;
     if (next > 10) {
-      showError("You can order at most 10 of one product.", -6);
+      showError(
+        L("You can order at most 10 of one product.", "أقصى كمية مسموحة هي 10 قطع من نفس المنتج."),
+        -6
+      );
       return;
     }
     if (next < 1) return;
@@ -109,7 +126,13 @@ function BusinessDetailContent() {
   async function handleAddToCart(productId: number) {
     const qty = quantities[productId] ?? 1;
     if (qty < 1 || qty > 10) {
-      showError("You can order between 1 and 10 of one product at a time.", -6);
+      showError(
+        L(
+          "You can order between 1 and 10 of one product at a time.",
+          "تقدر تطلب من 1 لحد 10 قطع بس من نفس المنتج."
+        ),
+        -6
+      );
       return;
     }
     setBusyId(productId);
@@ -123,19 +146,22 @@ function BusinessDetailContent() {
     notifyResult(res);
     if (res.ok) {
       triggerCartBounce();
+      loadCartSummary();
     }
   }
 
-  if (loading) return <LoadingState label="Loading business menu..." />;
+  if (loading) {
+    return <LoadingState label={L("Loading business menu...", "بنحمّل قائمة المنتجات...")} />;
+  }
 
   if (!details) {
     return (
       <EmptyState
         image={ASSETS.errors["404"]}
-        title="Business not found"
+        title={L("Business not found", "المتجر ده مش موجود")}
         action={
           <Link href="/customer">
-            <Button>Back to Explore</Button>
+            <Button>{L("Back to Explore", "ارجع للتصفح")}</Button>
           </Link>
         }
       />
@@ -162,12 +188,12 @@ function BusinessDetailContent() {
       <div className="flex items-center justify-between gap-2">
         <Link href="/customer">
           <Button variant="ghost" size="sm">
-            <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> Back to Explore
+            <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {L("Back to Explore", "ارجع للتصفح")}
           </Button>
         </Link>
         <Link href="/customer/cart">
           <Button size="sm" variant={isPharmacy ? "pharmacy" : "primary"}>
-            <ShoppingCart className="h-4 w-4" /> Go to Cart & Checkout
+            <ShoppingCart className="h-4 w-4" /> {L("Go to Cart & Checkout", "روح للسلة والدفع")}
           </Button>
         </Link>
       </div>
@@ -195,11 +221,19 @@ function BusinessDetailContent() {
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-extrabold">{details.business_name}</h1>
                 {details.business_type && <StatusBadge status={details.business_type} />}
-                <StatusBadge status={details.is_open_now ? (hoursStr.includes("24") ? "Open 24h" : "Open now") : "Closed"} />
+                <StatusBadge
+                  status={
+                    details.is_open_now
+                      ? hoursStr.includes("24")
+                        ? "Open 24h"
+                        : "Open now"
+                      : "Closed"
+                  }
+                />
                 <StatusBadge status={details.status} />
               </div>
               <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
-                {details.description || "Local business on Tayebat"}
+                {details.description || L("Local business on Tayebat", "متجر محلي على منصة الطيبات")}
               </p>
             </div>
           </div>
@@ -217,7 +251,7 @@ function BusinessDetailContent() {
                 color: isFavBusiness ? "var(--danger)" : "currentColor",
               }}
             />
-            {isFavBusiness ? "Favorited" : "Add Favorite"}
+            {isFavBusiness ? L("Favorited", "في المفضلة") : L("Add Favorite", "أضف للمفضلة")}
           </Button>
         </div>
 
@@ -225,13 +259,14 @@ function BusinessDetailContent() {
           <div className="flex items-center gap-2">
             <MapPin className="h-4 w-4" style={{ color: accent }} />
             <span>
-              Zone: <strong>{details.zone_name}</strong>
+              {L("Zone:", "المنطقة:")} <strong>{details.zone_name}</strong>
             </span>
           </div>
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4" style={{ color: accent }} />
             <span>
-              Hours: <strong>{hoursStr}</strong> · Est. {details.expected_delivery_time} min
+              {L("Hours:", "المواعيد:")} <strong>{hoursStr}</strong> ·{" "}
+              {L(`Est. ${details.expected_delivery_time} min`, `التوصيل المتوقع ${details.expected_delivery_time} دقيقة`)}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -239,7 +274,7 @@ function BusinessDetailContent() {
             <span>
               {details.avg_rating !== null
                 ? `${details.avg_rating.toFixed(2)} / 5 (${formatReviews(details.number_of_ratings, lang)})`
-                : "No reviews yet"}
+                : L("No reviews yet", "لسه مفيش تقييمات")}
             </span>
           </div>
           {details.link_website && (
@@ -254,20 +289,26 @@ function BusinessDetailContent() {
       {zoneMismatch && (
         <AlertBanner
           variant="warning"
-          title="Zone Mismatch Notice"
-          message={`This business is in ${details.zone_name}, while your active address is in ${profile?.active_zone}. Change your active address on your Account page before adding items here.`}
+          title={L("Zone Mismatch Notice", "تنبيه: اختلاف منطقة التوصيل")}
+          message={L(
+            `This business is in ${details.zone_name}, while your active address is in ${profile?.active_zone}. Change your active address on your Account page before adding items here.`,
+            `المكان ده في ${details.zone_name}، وعنوانك الحالي في ${profile?.active_zone}. غيّر عنوانك الحالي من صفحة حسابي قبل ما تضيف منتجات من هنا.`
+          )}
         />
       )}
 
       {!details.is_open_now && (
         <AlertBanner
           variant="warning"
-          title="Currently Closed"
-          message={`Operating hours are ${hoursStr}. Checkout will not succeed while a business is closed.`}
+          title={L("Currently Closed", "المكان مقفول دلوقتي")}
+          message={L(
+            `Operating hours are ${hoursStr}. Checkout will not succeed while a business is closed.`,
+            `مواعيد الشغل هي ${hoursStr}. مش هتقدر تكمل الطلب والمكان مقفول.`
+          )}
         />
       )}
 
-      {/* Sticky Category Tabs for the Menu */}
+      {/* Sticky Category Tabs */}
       {categories.length > 1 && (
         <div
           className="sticky top-[62px] z-30 flex items-center gap-2 overflow-x-auto rounded-2xl border p-2 backdrop-blur-md shadow-xs"
@@ -289,7 +330,7 @@ function BusinessDetailContent() {
                 }}
                 className="btn-micro rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap cursor-pointer"
               >
-                {cat}
+                {tCategory(cat)}
               </button>
             );
           })}
@@ -299,13 +340,19 @@ function BusinessDetailContent() {
       {/* Available Products */}
       <div>
         <h2 className="mb-3 text-lg font-extrabold">
-          {isPharmacy ? "Available Products" : "Menu Items"} ({visibleProducts.length})
+          {isPharmacy
+            ? L("Available Products", "المنتجات المتاحة")
+            : L("Menu Items", "قائمة الطعام")}{" "}
+          ({visibleProducts.length})
         </h2>
         {visibleProducts.length === 0 ? (
           <EmptyState
             image={isPharmacy ? ASSETS.loading.medicine : ASSETS.loading.bowl}
-            title="No available products"
-            description="This business currently has no available items in this category or is not Active."
+            title={L("No available products", "مفيش منتجات متاحة دلوقتي")}
+            description={L(
+              "This business currently has no available items in this category or is not Active.",
+              "المكان ده معندوش منتجات متاحة في الفئة دي حالياً أو مش نشط."
+            )}
           />
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
@@ -332,7 +379,7 @@ function BusinessDetailContent() {
                             className="rounded-md px-2 py-0.5 text-[11px] font-bold"
                             style={{ backgroundColor: accentSoft, color: accentText }}
                           >
-                            {p.category}
+                            {tCategory(p.category)}
                           </span>
                           <h3 className="mt-1 text-base font-extrabold">{p.product_name}</h3>
                           {p.description && (
@@ -347,7 +394,7 @@ function BusinessDetailContent() {
                           className={`rounded-lg p-1.5 cursor-pointer transition-transform hover:scale-110 ${
                             poppedId === p.product_id ? "animate-heart-pop" : ""
                           }`}
-                          aria-label="Toggle favorite product"
+                          aria-label={L("Toggle favorite product", "إضافة أو إزالة من المفضلة")}
                         >
                           <Heart
                             className="h-5 w-5"
@@ -361,12 +408,12 @@ function BusinessDetailContent() {
 
                       <div className="mt-2.5 flex flex-wrap items-baseline gap-2">
                         <span className="text-lg font-extrabold" style={{ color: accent }}>
-                          {p.final_price.toFixed(2)} EGP
+                          {p.final_price.toFixed(2)} {egp}
                         </span>
                         {p.discount_amount > 0 && (
                           <>
                             <span className="text-xs line-through" style={{ color: "var(--text-muted)" }}>
-                              {p.price.toFixed(2)} EGP
+                              {p.price.toFixed(2)} {egp}
                             </span>
                             <span
                               className="rounded-full px-2 py-0.5 text-[11px] font-bold"
@@ -375,7 +422,10 @@ function BusinessDetailContent() {
                                 color: "var(--honey-text)",
                               }}
                             >
-                              Save {p.discount_amount.toFixed(2)} EGP
+                              {L(
+                                `Save ${p.discount_amount.toFixed(2)} EGP`,
+                                `وفّر ${p.discount_amount.toFixed(2)} ${egp}`
+                              )}
                             </span>
                           </>
                         )}
@@ -387,7 +437,6 @@ function BusinessDetailContent() {
                     className="flex flex-wrap items-center gap-2 border-t pt-3"
                     style={{ borderColor: "var(--border-subtle)" }}
                   >
-                    {/* Quantity Stepper 1–10 */}
                     <div
                       className="inline-flex items-center rounded-xl border"
                       style={{
@@ -399,7 +448,7 @@ function BusinessDetailContent() {
                         type="button"
                         onClick={() => stepQty(p.product_id, -1)}
                         className="px-2.5 py-1.5 cursor-pointer hover:opacity-75"
-                        aria-label="Decrease quantity"
+                        aria-label={L("Decrease quantity", "تقليل الكمية")}
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
@@ -408,7 +457,7 @@ function BusinessDetailContent() {
                         type="button"
                         onClick={() => stepQty(p.product_id, 1)}
                         className="px-2.5 py-1.5 cursor-pointer hover:opacity-75"
-                        aria-label="Increase quantity"
+                        aria-label={L("Increase quantity", "زيادة الكمية")}
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -417,7 +466,7 @@ function BusinessDetailContent() {
                     <input
                       type="text"
                       maxLength={255}
-                      placeholder="Optional note (e.g. extra sauce)"
+                      placeholder={L("Optional note (e.g. extra sauce)", "ملاحظة اختيارية (مثلاً: صلصة زيادة)")}
                       value={notes[p.product_id] ?? ""}
                       onChange={(e) =>
                         setNotes((prev) => ({ ...prev, [p.product_id]: e.target.value }))
@@ -431,7 +480,7 @@ function BusinessDetailContent() {
                       loading={busyId === p.product_id}
                       onClick={() => handleAddToCart(p.product_id)}
                     >
-                      <ShoppingCart className="h-3.5 w-3.5" /> Add
+                      <ShoppingCart className="h-3.5 w-3.5" /> {L("Add", "أضف")}
                     </Button>
                   </div>
                 </Card>
@@ -440,6 +489,46 @@ function BusinessDetailContent() {
           </div>
         )}
       </div>
+
+      {/* Floating Sticky Checkout Bar when customer has items in active cart */}
+      {cartSummary.count > 0 && (
+        <div className="no-print sticky bottom-4 z-30 mx-auto max-w-2xl pt-2 animate-modal-in">
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-xl backdrop-blur-md"
+            style={{
+              backgroundColor: accent,
+              borderColor: isPharmacy ? "var(--pharmacy-border)" : "var(--primary-hover)",
+              color: "#FFFFFF",
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 font-extrabold text-sm">
+                {cartSummary.count}
+              </span>
+              <div>
+                <p className="text-xs font-semibold opacity-90">
+                  {cartSummary.count === 1
+                    ? L("1 item in your cart", "منتج واحد في سلتك")
+                    : L(`${cartSummary.count} items in your cart`, `${cartSummary.count} منتجات في سلتك`)}
+                </p>
+                <p className="text-base font-extrabold leading-tight">
+                  {cartSummary.subtotal.toFixed(2)} {egp}
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/customer/cart"
+              className="btn-micro inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs sm:text-sm font-extrabold shadow-xs"
+              style={{ color: isPharmacy ? "#154542" : "#1F2B24" }}
+            >
+              <ShoppingCart className="h-4 w-4" />
+              {L("View Cart & Checkout", "عرض السلة وإتمام الطلب")}
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

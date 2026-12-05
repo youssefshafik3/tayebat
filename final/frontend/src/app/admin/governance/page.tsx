@@ -2,12 +2,7 @@
 
 /**
  * Admin Governance: Businesses & Admins (Requirements 3.2b, 3.2c, 3.2d)
- * ---------------------------------------------------------------------------
- * - Status filter chips with live counts (All, Active, Pending, Suspended, Rejected).
- * - Business type chips (All, Restaurant, Pharmacy with Pharmacy Teal accent).
- * - Smooth slide-out animation when Pending rows are approved or rejected.
- * - Fixes "00:00 – 00:00" to "Open 24h" (`formatOperatingHours`).
- * - Sortable headers, search box, sticky table header, and CSV export!
+ * Fully localized in English & polished Egyptian Arabic (RTL).
  */
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -49,7 +44,7 @@ import type {
 
 function GovernanceContent() {
   const { notifyResult, showError } = useFeedback();
-  const { lang } = useThemeLang();
+  const { lang, L, tStatus } = useThemeLang();
 
   const [profile, setProfile] = useState<AdminProfile | null>(null);
   const [pending, setPending] = useState<PendingBusinessApproval[]>([]);
@@ -159,7 +154,7 @@ function GovernanceContent() {
   async function handleCreateAdmin(e: React.FormEvent) {
     e.preventDefault();
     if (newAdmin.phone && !/^\d{11}$/.test(newAdmin.phone)) {
-      showError("Phone number must be exactly 11 digits.", -1);
+      showError(L("Phone number must be exactly 11 digits.", "رقم الموبايل لازم يكون 11 رقم بالظبط."), -1);
       return;
     }
     setActionBusy(true);
@@ -190,7 +185,7 @@ function GovernanceContent() {
   async function handleAssignZone(e: React.FormEvent) {
     e.preventDefault();
     if (!assignAdminId || !assignZoneId) {
-      showError("Select both a Zone Admin and a Zone.", -1);
+      showError(L("Select both a Zone Admin and a Zone.", "اختار مدير منطقة ومنطقة توصيل الأول."), -1);
       return;
     }
     setActionBusy(true);
@@ -212,7 +207,9 @@ function GovernanceContent() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading governance controls..." />;
+  if (loading) {
+    return <LoadingState label={L("Loading governance controls...", "بنحمّل لوحة إدارة المتاجر والمديرين...")} />;
+  }
 
   const statusCounts: Record<string, number> = {
     All: allBusinesses.length,
@@ -244,8 +241,11 @@ function GovernanceContent() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Businesses & Admin Governance"
-        description="Review pending partner applications, filter businesses by status chips, suspend/reinstate, and manage admins."
+        title={L("Businesses & Admin Governance", "إدارة المتاجر والمديرين")}
+        description={L(
+          "Review pending partner applications, filter businesses by status chips, suspend/reinstate, and manage admins.",
+          "راجع طلبات تسجيل المتاجر الجديدة، وفلتر المتاجر حسب حالتها ونوعها، وأدر حسابات المديرين."
+        )}
         actions={
           <Button
             size="sm"
@@ -266,7 +266,7 @@ function GovernanceContent() {
               )
             }
           >
-            <Download className="h-3.5 w-3.5" /> Export CSV
+            <Download className="h-3.5 w-3.5" /> {L("Export CSV", "تصدير CSV")}
           </Button>
         }
       />
@@ -274,25 +274,31 @@ function GovernanceContent() {
       {/* 1. Pending Business Approvals */}
       <Card>
         <CardHeader
-          title={`Pending Business Approvals (${pending.length})`}
-          subtitle="Approve or reject partner applications awaiting review."
+          title={L(
+            `Pending Business Approvals (${pending.length})`,
+            `متاجر مستنية الموافقة (${pending.length})`
+          )}
+          subtitle={L(
+            "Approve or reject partner applications awaiting review.",
+            "اقبل أو ارفض طلبات الشركاء الجديدة مباشرة من هنا."
+          )}
         />
         <div className="p-5">
           {pending.length === 0 ? (
             <EmptyState
-              title="No pending business applications"
-              description="All submitted businesses have been reviewed."
+              title={L("No pending business applications", "مفيش طلبات متاجر معلقة دلوقتي")}
+              description={L("All submitted businesses have been reviewed.", "كل المتاجر المقدمة اتراجعت خلاص.")}
             />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead className="border-b text-xs font-bold" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
                   <tr>
-                    <th className="pb-3 pe-4 text-start">Business</th>
-                    <th className="pb-3 pe-4 text-start">Type</th>
-                    <th className="pb-3 pe-4 text-start">Zone</th>
-                    <th className="pb-3 pe-4 text-start">Partner</th>
-                    <th className="pb-3 text-end">Decision</th>
+                    <th className="pb-3 pe-4 text-start">{L("Business", "المتجر")}</th>
+                    <th className="pb-3 pe-4 text-start">{L("Type", "النوع")}</th>
+                    <th className="pb-3 pe-4 text-start">{L("Zone", "المنطقة")}</th>
+                    <th className="pb-3 pe-4 text-start">{L("Partner", "الشريك")}</th>
+                    <th className="pb-3 text-end">{L("Decision", "القرار")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
@@ -314,7 +320,7 @@ function GovernanceContent() {
                             loading={actionBusy}
                             onClick={() => handleBusinessAction("approve", b.business_id)}
                           >
-                            <Check className="h-3.5 w-3.5" /> Approve
+                            <Check className="h-3.5 w-3.5" /> {L("Approve", "موافقة")}
                           </Button>
                           <Button
                             size="sm"
@@ -322,7 +328,7 @@ function GovernanceContent() {
                             loading={actionBusy}
                             onClick={() => setRejectTarget(b)}
                           >
-                            <X className="h-3.5 w-3.5" /> Reject
+                            <X className="h-3.5 w-3.5" /> {L("Reject", "رفض")}
                           </Button>
                         </div>
                       </td>
@@ -335,14 +341,16 @@ function GovernanceContent() {
         </div>
       </Card>
 
-      {/* 2. Browse All Businesses with Status Chips + Counts & Sortable Sticky Table */}
+      {/* 2. All Businesses */}
       <Card>
         <CardHeader
-          title="All Business Profiles"
-          subtitle="Filter by status chips, business type, or search. Suspending an active business cancels & refunds unpicked orders."
+          title={L("All Business Profiles", "كل المتاجر المسجّلة")}
+          subtitle={L(
+            "Filter by status chips, business type, or search. Suspending an active business cancels & refunds unpicked orders.",
+            "فلتر بالحالة أو النوع أو بالاسم. إيقاف متجر نشط بيلغي ويرد فلوس الطلبات اللي لسه متستلمتش."
+          )}
         />
         <div className="p-5 space-y-4">
-          {/* Status Chips with Counts + Type Toggle + Search */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1.5">
               {(["All", "Active", "Pending", "Suspended", "Rejected"] as const).map((st) => {
@@ -359,7 +367,7 @@ function GovernanceContent() {
                     }}
                     className="btn-micro inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold cursor-pointer"
                   >
-                    <span>{st}</span>
+                    <span>{st === "All" ? L("All", "الكل") : tStatus(st)}</span>
                     <span
                       className="rounded-full px-1.5 py-0.2 text-[10px]"
                       style={{
@@ -392,7 +400,7 @@ function GovernanceContent() {
                       }
                       className="rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer transition-colors"
                     >
-                      {tp}
+                      {tp === "All" ? L("All", "الكل") : tStatus(tp)}
                     </button>
                   );
                 })}
@@ -404,7 +412,7 @@ function GovernanceContent() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter table..."
+                  placeholder={L("Filter table...", "ابحث في الجدول...")}
                   className="rounded-xl border ps-8 pe-3 py-1.5 text-xs w-44"
                 />
               </div>
@@ -412,7 +420,7 @@ function GovernanceContent() {
           </div>
 
           {filteredBusinesses.length === 0 ? (
-            <EmptyState title="No businesses match these filters" />
+            <EmptyState title={L("No businesses match these filters", "مفيش متاجر مطابقة للفلاتر دي")} />
           ) : (
             <div className="overflow-x-auto max-h-[460px] overflow-y-auto rounded-xl border" style={{ borderColor: "var(--border-subtle)" }}>
               <table className="w-full text-start text-sm">
@@ -431,31 +439,31 @@ function GovernanceContent() {
                         onClick={() => toggleSort("business_name")}
                         className="inline-flex items-center gap-1 cursor-pointer hover:underline"
                       >
-                        Business <ArrowUpDown className="h-3 w-3" />
+                        {L("Business", "المتجر")} <ArrowUpDown className="h-3 w-3" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-start">Type</th>
+                    <th className="px-4 py-3 text-start">{L("Type", "النوع")}</th>
                     <th className="px-4 py-3 text-start">
                       <button
                         type="button"
                         onClick={() => toggleSort("zone_name")}
                         className="inline-flex items-center gap-1 cursor-pointer hover:underline"
                       >
-                        Zone <ArrowUpDown className="h-3 w-3" />
+                        {L("Zone", "المنطقة")} <ArrowUpDown className="h-3 w-3" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-start">Partner</th>
-                    <th className="px-4 py-3 text-start">Hours</th>
+                    <th className="px-4 py-3 text-start">{L("Partner", "الشريك")}</th>
+                    <th className="px-4 py-3 text-start">{L("Hours", "المواعيد")}</th>
                     <th className="px-4 py-3 text-start">
                       <button
                         type="button"
                         onClick={() => toggleSort("status")}
                         className="inline-flex items-center gap-1 cursor-pointer hover:underline"
                       >
-                        Status <ArrowUpDown className="h-3 w-3" />
+                        {L("Status", "الحالة")} <ArrowUpDown className="h-3 w-3" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-end">Actions</th>
+                    <th className="px-4 py-3 text-end">{L("Actions", "إجراءات")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
@@ -467,7 +475,7 @@ function GovernanceContent() {
                           <div className="font-bold">{b.business_name}</div>
                           {suspInfo?.suspension_reason && (
                             <p className="text-xs font-medium" style={{ color: "var(--danger)" }}>
-                              Reason: {suspInfo.suspension_reason}
+                              {L("Reason:", "السبب:")} {suspInfo.suspension_reason}
                             </p>
                           )}
                         </td>
@@ -492,7 +500,7 @@ function GovernanceContent() {
                                 setSuspendReason("");
                               }}
                             >
-                              <PauseCircle className="h-3.5 w-3.5" /> Suspend
+                              <PauseCircle className="h-3.5 w-3.5" /> {L("Suspend", "إيقاف")}
                             </Button>
                           )}
                           {b.status === "Suspended" && isSuperAdmin && (
@@ -501,7 +509,7 @@ function GovernanceContent() {
                               loading={actionBusy}
                               onClick={() => handleBusinessAction("reinstate", b.business_id)}
                             >
-                              <PlayCircle className="h-3.5 w-3.5" /> Reinstate
+                              <PlayCircle className="h-3.5 w-3.5" /> {L("Reinstate", "إعادة تفعيل")}
                             </Button>
                           )}
                         </td>
@@ -520,11 +528,11 @@ function GovernanceContent() {
         <div className="grid gap-6 lg:grid-cols-12">
           <Card className="lg:col-span-7">
             <CardHeader
-              title="Platform Admins (Super Admin Only)"
-              subtitle="All Super Admins and Zone Admins."
+              title={L("Platform Admins (Super Admin Only)", "مديرو المنصة (للمدير العام فقط)")}
+              subtitle={L("All Super Admins and Zone Admins.", "كل المديرين العامين ومديري المناطق.")}
               action={
                 <Button size="sm" onClick={() => setCreateOpen(true)}>
-                  <Plus className="h-4 w-4" /> Create Admin
+                  <Plus className="h-4 w-4" /> {L("Create Admin", "إضافة مدير")}
                 </Button>
               }
             />
@@ -532,10 +540,10 @@ function GovernanceContent() {
               <table className="w-full text-start text-sm">
                 <thead className="border-b text-xs font-bold" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
                   <tr>
-                    <th className="pb-3 pe-4 text-start">Name</th>
-                    <th className="pb-3 pe-4 text-start">Username</th>
-                    <th className="pb-3 pe-4 text-start">Role</th>
-                    <th className="pb-3 text-start">Assigned Zone</th>
+                    <th className="pb-3 pe-4 text-start">{L("Name", "الاسم")}</th>
+                    <th className="pb-3 pe-4 text-start">{L("Username", "اسم المستخدم")}</th>
+                    <th className="pb-3 pe-4 text-start">{L("Role", "الدور")}</th>
+                    <th className="pb-3 text-start">{L("Assigned Zone", "المنطقة المخصصة")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
@@ -546,7 +554,9 @@ function GovernanceContent() {
                       <td className="py-3 pe-4">
                         <StatusBadge status={a.role} />
                       </td>
-                      <td className="py-3" style={{ color: "var(--text-muted)" }}>{a.zone_name ?? "All Zones"}</td>
+                      <td className="py-3" style={{ color: "var(--text-muted)" }}>
+                        {a.zone_name ?? L("All Zones", "كل المناطق")}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -556,13 +566,16 @@ function GovernanceContent() {
 
           <Card className="lg:col-span-5">
             <CardHeader
-              title="Assign / Move Zone Admin"
-              subtitle="Reassign an existing Zone Admin to another delivery zone."
+              title={L("Assign / Move Zone Admin", "تعيين أو نقل مدير منطقة")}
+              subtitle={L(
+                "Reassign an existing Zone Admin to another delivery zone.",
+                "انقل مدير منطقة حالي لمنطقة توصيل تانية."
+              )}
             />
             <form onSubmit={handleAssignZone} className="space-y-4 p-5">
               <div>
                 <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                  Zone Admin
+                  {L("Zone Admin", "مدير المنطقة")}
                 </label>
                 <select
                   value={assignAdminId}
@@ -571,7 +584,7 @@ function GovernanceContent() {
                 >
                   {zoneAdmins.map((a) => (
                     <option key={a.admin_id} value={a.admin_id}>
-                      {a.admin_name} ({a.zone_name ?? "Unassigned"})
+                      {a.admin_name} ({a.zone_name ?? L("Unassigned", "غير معيّن")})
                     </option>
                   ))}
                 </select>
@@ -579,7 +592,7 @@ function GovernanceContent() {
 
               <div>
                 <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                  Target Zone
+                  {L("Target Zone", "المنطقة الجديدة")}
                 </label>
                 <select
                   value={assignZoneId}
@@ -595,50 +608,56 @@ function GovernanceContent() {
               </div>
 
               <Button type="submit" loading={actionBusy} className="w-full">
-                Update Zone Assignment
+                {L("Update Zone Assignment", "تحديث منطقة المدير")}
               </Button>
             </form>
           </Card>
         </div>
       )}
 
-      {/* Confirm Reject Dialog */}
+      {/* Confirm Reject */}
       <ConfirmDialog
         open={Boolean(rejectTarget)}
         onCancel={() => setRejectTarget(null)}
         onConfirm={() => rejectTarget && handleBusinessAction("reject", rejectTarget.business_id)}
-        title={`Reject "${rejectTarget?.business_name}"?`}
-        consequence="The application status will be set to Rejected. The partner will need to submit a revised business registration."
-        confirmLabel="Reject Business"
+        title={L(`Reject "${rejectTarget?.business_name}"?`, `رفض طلب "${rejectTarget?.business_name}"؟`)}
+        consequence={L(
+          "The application status will be set to Rejected. The partner will need to submit a revised business registration.",
+          "حالة الطلب هتتحول لمرفوض، وهيحتاج الشريك يعدّل بياناته ويقدم تاني."
+        )}
+        confirmLabel={L("Reject Business", "تأكيد الرفض")}
         loading={actionBusy}
       />
 
-      {/* Confirm Suspend Dialog */}
+      {/* Confirm Suspend */}
       <ConfirmDialog
         open={Boolean(suspendTarget)}
         onCancel={() => setSuspendTarget(null)}
         onConfirm={() => {
           if (!suspendReason.trim()) {
-            showError("Please enter a suspension reason.", -1);
+            showError(L("Please enter a suspension reason.", "من فضلك اكتب سبب الإيقاف."), -1);
             return;
           }
           if (suspendTarget) {
             handleBusinessAction("suspend", suspendTarget.business_id, suspendReason);
           }
         }}
-        title={`Suspend "${suspendTarget?.business_name}"?`}
-        consequence="All of this business's products will become unavailable, and any unpicked (Placed/Assigned) sub-orders will be cancelled and refunded to customers."
-        confirmLabel="Confirm Suspension"
+        title={L(`Suspend "${suspendTarget?.business_name}"?`, `إيقاف المتجر "${suspendTarget?.business_name}"؟`)}
+        consequence={L(
+          "All of this business's products will become unavailable, and any unpicked (Placed/Assigned) sub-orders will be cancelled and refunded to customers.",
+          "كل منتجات المتجر ده هتتخفي، وأي طلبات لسه متستلمتش للمندوب هتتلغي وتترد فلوسها للعملاء."
+        )}
+        confirmLabel={L("Confirm Suspension", "تأكيد الإيقاف")}
         loading={actionBusy}
       >
         <div>
           <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-            Suspension Reason *
+            {L("Suspension Reason *", "سبب الإيقاف *")}
           </label>
           <input
             type="text"
             required
-            placeholder="e.g. Hygiene violation, repeated delays..."
+            placeholder={L("e.g. Hygiene violation, repeated delays...", "مثال: مخالفة نظافة، تأخير متكرر...")}
             value={suspendReason}
             onChange={(e) => setSuspendReason(e.target.value)}
             className="w-full rounded-xl border px-3 py-2 text-sm"
@@ -647,11 +666,11 @@ function GovernanceContent() {
       </ConfirmDialog>
 
       {/* Create Admin Modal */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create New Admin">
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title={L("Create New Admin", "إنشاء حساب مدير جديد")}>
         <form onSubmit={handleCreateAdmin} className="space-y-3.5">
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>First Name *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>{L("First Name *", "الاسم الأول *")}</label>
               <input
                 type="text"
                 required
@@ -661,7 +680,7 @@ function GovernanceContent() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Middle Name</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>{L("Middle Name", "الاسم الأوسط")}</label>
               <input
                 type="text"
                 value={newAdmin.middle_name}
@@ -670,7 +689,7 @@ function GovernanceContent() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Last Name *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>{L("Last Name *", "الاسم الأخير *")}</label>
               <input
                 type="text"
                 required
@@ -683,7 +702,7 @@ function GovernanceContent() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Username *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>{L("Username *", "اسم المستخدم *")}</label>
               <input
                 type="text"
                 required
@@ -693,7 +712,7 @@ function GovernanceContent() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Email *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>{L("Email *", "البريد الإلكتروني *")}</label>
               <input
                 type="email"
                 required
@@ -706,7 +725,7 @@ function GovernanceContent() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Password *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>{L("Password *", "كلمة السر *")}</label>
               <input
                 type="password"
                 required
@@ -716,7 +735,7 @@ function GovernanceContent() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Phone (11 digits)</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>{L("Phone (11 digits)", "رقم الموبايل (11 رقم)")}</label>
               <input
                 type="tel"
                 maxLength={11}
@@ -729,19 +748,19 @@ function GovernanceContent() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Admin Role *</label>
+              <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>{L("Admin Role *", "نوع الصلاحية *")}</label>
               <select
                 value={newAdmin.role}
                 onChange={(e) => setNewAdmin({ ...newAdmin, role: e.target.value as AdminRole })}
                 className="w-full rounded-xl border px-3 py-2 text-sm"
               >
-                <option value="Zone Admin">Zone Admin</option>
-                <option value="Super Admin">Super Admin</option>
+                <option value="Zone Admin">{L("Zone Admin", "مدير منطقة")}</option>
+                <option value="Super Admin">{L("Super Admin", "مدير عام")}</option>
               </select>
             </div>
             {newAdmin.role === "Zone Admin" && (
               <div>
-                <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>Assigned Zone *</label>
+                <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>{L("Assigned Zone *", "المنطقة المخصصة *")}</label>
                 <select
                   value={newAdmin.zone_id}
                   onChange={(e) => setNewAdmin({ ...newAdmin, zone_id: e.target.value })}
@@ -759,10 +778,10 @@ function GovernanceContent() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-              Cancel
+              {L("Cancel", "إلغاء")}
             </Button>
             <Button type="submit" loading={actionBusy}>
-              Create Admin
+              {L("Create Admin", "إنشاء المدير")}
             </Button>
           </div>
         </form>

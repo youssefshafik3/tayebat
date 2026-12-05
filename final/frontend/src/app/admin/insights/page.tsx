@@ -2,12 +2,7 @@
 
 /**
  * Admin Insights: Revenue Donut Chart, Daily Orders Line Chart, Riders & Market (3.3d-f)
- * ---------------------------------------------------------------------------
- * - SVG Donut Chart for Revenue by Business Type (Restaurant vs. Pharmacy Teal!).
- * - SVG Line Chart for Daily Orders Trend (`dailyOrdersTrend`).
- * - Top Selling Products with growing horizontal revenue bars behind each row!
- * - Singular/plural fix on Top Riders ("1 delivery" vs "2 deliveries").
- * - CSV export buttons on tables!
+ * Fully localized in English & polished Egyptian Arabic (RTL).
  */
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -36,7 +31,7 @@ import type {
 } from "@/types/database";
 
 function InsightsContent() {
-  const { lang } = useThemeLang();
+  const { lang, L, egp } = useThemeLang();
   const [reportDate, setReportDate] = useState("2026-09-01");
   const [fromDate, setFromDate] = useState("2026-09-01");
   const [toDate, setToDate] = useState(new Date().toISOString().slice(0, 10));
@@ -73,13 +68,18 @@ function InsightsContent() {
     loadData();
   }, [loadData]);
 
-  if (loading) return <LoadingState label="Loading revenue, rider & market insights..." />;
+  if (loading) {
+    return (
+      <LoadingState
+        label={L("Loading revenue, rider & market insights...", "بنحمّل تقارير الإيرادات والمندوبين والسوق...")}
+      />
+    );
+  }
 
   const totalGross = dailyRevenue.reduce((s, r) => s + r.gross_sales, 0);
   const totalFees = dailyRevenue.reduce((s, r) => s + r.delivery_fees, 0);
   const totalCommission = dailyRevenue.reduce((s, r) => s + r.platform_commission, 0);
 
-  // Donut Chart: Revenue by Business Type across Top Selling Products (overall platform mix)
   const restRev = topProducts
     .filter((p) => p.business_type === "Restaurant")
     .reduce((s, p) => s + p.total_revenue, 0);
@@ -92,7 +92,6 @@ function InsightsContent() {
   const donutCircumference = 2 * Math.PI * 46;
   const restStroke = (restPct / 100) * donutCircumference;
 
-  // Line Chart: Daily Orders Trend
   const maxTrendOrders = Math.max(2, ...dailyTrend.map((d) => d.order_count));
   const chartW = 460;
   const chartH = 140;
@@ -107,34 +106,29 @@ function InsightsContent() {
     return { ...d, x, y };
   });
   const polylinePts = points.map((p) => `${p.x},${p.y}`).join(" ");
-
   const maxProductRev = Math.max(1, ...topProducts.map((p) => p.total_revenue));
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Revenue, Riders & Market Insights"
-        description="Analyze daily revenue sources, order trends, top riders, and customer-favorite products & businesses."
+        title={L("Revenue, Riders & Market Insights", "تقارير الإيرادات والمندوبين والسوق")}
+        description={L(
+          "Analyze daily revenue sources, order trends, top riders, and customer-favorite products & businesses.",
+          "تابع مصادر الإيرادات اليومية، واتجاه الطلبات، وأفضل المندوبين، والمنتجات والمتاجر اللي بيحبها العملاء."
+        )}
       />
 
-      {/* Charts Row: Revenue Donut + Daily Orders Line Chart (Bonus #24) */}
+      {/* Charts Row */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-5">
           <CardHeader
-            title="Revenue by Business Type"
-            subtitle="Restaurants vs. Pharmacies across delivered sales."
+            title={L("Revenue by Business Type", "الإيرادات حسب نوع المتجر")}
+            subtitle={L("Restaurants vs. Pharmacies across delivered sales.", "توزيع المبيعات بين المطاعم والصيدليات.")}
           />
           <div className="p-5 flex flex-wrap items-center justify-around gap-4">
             <div className="relative h-36 w-36">
               <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="46"
-                  fill="none"
-                  stroke="var(--pharmacy)"
-                  strokeWidth="16"
-                />
+                <circle cx="60" cy="60" r="46" fill="none" stroke="var(--pharmacy)" strokeWidth="16" />
                 <circle
                   cx="60"
                   cy="60"
@@ -148,10 +142,10 @@ function InsightsContent() {
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                 <span className="text-[10px] font-bold uppercase" style={{ color: "var(--text-muted)" }}>
-                  Total
+                  {L("Total", "الإجمالي")}
                 </span>
                 <span className="text-sm font-extrabold">{(restRev + pharmRev).toFixed(0)}</span>
-                <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>EGP</span>
+                <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>{egp}</span>
               </div>
             </div>
 
@@ -159,15 +153,23 @@ function InsightsContent() {
               <div className="flex items-center gap-2.5">
                 <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: "var(--primary)" }} />
                 <div>
-                  <p className="font-extrabold">Restaurants ({restPct}%)</p>
-                  <p style={{ color: "var(--text-muted)" }}>{restRev.toFixed(2)} EGP</p>
+                  <p className="font-extrabold">
+                    {L(`Restaurants (${restPct}%)`, `المطاعم (${restPct}%)`)}
+                  </p>
+                  <p style={{ color: "var(--text-muted)" }}>
+                    {restRev.toFixed(2)} {egp}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
                 <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: "var(--pharmacy)" }} />
                 <div>
-                  <p className="font-extrabold">Pharmacies ({pharmPct}%)</p>
-                  <p style={{ color: "var(--text-muted)" }}>{pharmRev.toFixed(2)} EGP</p>
+                  <p className="font-extrabold">
+                    {L(`Pharmacies (${pharmPct}%)`, `الصيدليات (${pharmPct}%)`)}
+                  </p>
+                  <p style={{ color: "var(--text-muted)" }}>
+                    {pharmRev.toFixed(2)} {egp}
+                  </p>
                 </div>
               </div>
             </div>
@@ -176,16 +178,15 @@ function InsightsContent() {
 
         <Card className="lg:col-span-7">
           <CardHeader
-            title="Daily Orders Trend"
-            subtitle="Non-cancelled order volume over time."
+            title={L("Daily Orders Trend", "حركة الطلبات اليومية")}
+            subtitle={L("Non-cancelled order volume over time.", "عدد الطلبات غير الملغاة على مدار الأيام.")}
           />
           <div className="p-5">
             {dailyTrend.length === 0 ? (
-              <EmptyState title="No order trend data yet" />
+              <EmptyState title={L("No order trend data yet", "مفيش بيانات طلبات كفاية لسه")} />
             ) : (
               <div className="overflow-x-auto">
                 <svg viewBox={`0 0 ${chartW} ${chartH + 22}`} className="w-full h-44">
-                  {/* Horizontal guides */}
                   {[0.25, 0.5, 0.75, 1].map((frac) => {
                     const y = chartH - padY - frac * (chartH - padY * 2);
                     return (
@@ -212,31 +213,11 @@ function InsightsContent() {
                   )}
                   {points.map((p) => (
                     <g key={p.order_day}>
-                      <circle
-                        cx={p.x}
-                        cy={p.y}
-                        r="5"
-                        fill="var(--honey)"
-                        stroke="var(--bg-card)"
-                        strokeWidth="2"
-                      />
-                      <text
-                        x={p.x}
-                        y={p.y - 10}
-                        textAnchor="middle"
-                        fontSize="10"
-                        fontWeight="bold"
-                        fill="var(--text-primary)"
-                      >
+                      <circle cx={p.x} cy={p.y} r="5" fill="var(--honey)" stroke="var(--bg-card)" strokeWidth="2" />
+                      <text x={p.x} y={p.y - 10} textAnchor="middle" fontSize="10" fontWeight="bold" fill="var(--text-primary)">
                         {p.order_count}
                       </text>
-                      <text
-                        x={p.x}
-                        y={chartH + 10}
-                        textAnchor="middle"
-                        fontSize="9"
-                        fill="var(--text-muted)"
-                      >
+                      <text x={p.x} y={chartH + 10} textAnchor="middle" fontSize="9" fill="var(--text-muted)">
                         {p.order_day.slice(5)}
                       </text>
                     </g>
@@ -248,11 +229,14 @@ function InsightsContent() {
         </Card>
       </div>
 
-      {/* 1. Daily Revenue Report (Req 3.3d) */}
+      {/* 1. Daily Revenue Report */}
       <Card>
         <CardHeader
-          title="Revenue of a Day"
-          subtitle="Where did the money of this day come from, and how much did the platform earn?"
+          title={L("Revenue of a Day", "إيرادات اليوم")}
+          subtitle={L(
+            "Where did the money of this day come from, and how much did the platform earn?",
+            "إيرادات اليوم ده جت منين؟ وكام بالظبط عمولة المنصة؟"
+          )}
           action={
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               {["2026-09-01", "2026-09-02", new Date().toISOString().slice(0, 10)].map((d, i) => (
@@ -267,7 +251,7 @@ function InsightsContent() {
                   }}
                   className="btn-micro rounded-lg border px-2.5 py-1 font-bold cursor-pointer"
                 >
-                  {i === 2 ? "Today" : d}
+                  {i === 2 ? L("Today", "النهاردة") : d}
                 </button>
               ))}
               <input
@@ -283,18 +267,18 @@ function InsightsContent() {
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border p-4" style={{ backgroundColor: "var(--bg-soft)", borderColor: "var(--border-color)" }}>
               <p className="text-[11px] font-extrabold uppercase" style={{ color: "var(--text-muted)" }}>
-                Gross Product Sales
+                {L("Gross Product Sales", "إجمالي مبيعات المنتجات")}
               </p>
               <p className="mt-1 text-xl font-extrabold">
-                <AnimatedCounter value={totalGross} decimals={2} suffix=" EGP" />
+                <AnimatedCounter value={totalGross} decimals={2} suffix={` ${egp}`} />
               </p>
             </div>
             <div className="rounded-2xl border p-4" style={{ backgroundColor: "var(--bg-soft)", borderColor: "var(--border-color)" }}>
               <p className="text-[11px] font-extrabold uppercase" style={{ color: "var(--text-muted)" }}>
-                Delivery Fees Collected
+                {L("Delivery Fees Collected", "إجمالي رسوم التوصيل")}
               </p>
               <p className="mt-1 text-xl font-extrabold">
-                <AnimatedCounter value={totalFees} decimals={2} suffix=" EGP" />
+                <AnimatedCounter value={totalFees} decimals={2} suffix={` ${egp}`} />
               </p>
             </div>
             <div
@@ -305,9 +289,11 @@ function InsightsContent() {
                 color: "var(--primary-text-on-soft)",
               }}
             >
-              <p className="text-[11px] font-extrabold uppercase">Platform Commission (10%)</p>
+              <p className="text-[11px] font-extrabold uppercase">
+                {L("Platform Commission (10%)", "عمولة المنصة (10%)")}
+              </p>
               <p className="mt-1 text-xl font-extrabold">
-                <AnimatedCounter value={totalCommission} decimals={2} suffix=" EGP" />
+                <AnimatedCounter value={totalCommission} decimals={2} suffix={` ${egp}`} />
               </p>
             </div>
           </div>
@@ -315,20 +301,23 @@ function InsightsContent() {
           {dailyRevenue.length === 0 ? (
             <EmptyState
               icon={<DollarSign className="h-7 w-7" />}
-              title={`No orders recorded on ${reportDate}`}
-              description="Pick another date (such as 2026-09-01 or 2026-09-02 from seed data) to inspect daily revenue."
+              title={L(`No orders recorded on ${reportDate}`, `مفيش طلبات متسجّلة يوم ${reportDate}`)}
+              description={L(
+                "Pick another date (such as 2026-09-01 or 2026-09-02 from seed data) to inspect daily revenue.",
+                "اختار تاريخ تاني (زي 2026-09-01 أو 2026-09-02 من البيانات التجريبية) عشان تشوف الإيرادات."
+              )}
             />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead className="border-b text-xs font-bold" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
                   <tr>
-                    <th className="pb-3 pe-4 text-start">Zone</th>
-                    <th className="pb-3 pe-4 text-start">Business Type</th>
-                    <th className="pb-3 pe-4 text-start">Sub-Orders</th>
-                    <th className="pb-3 pe-4 text-start">Gross Sales</th>
-                    <th className="pb-3 pe-4 text-start">Delivery Fees</th>
-                    <th className="pb-3 text-start">Platform Commission</th>
+                    <th className="pb-3 pe-4 text-start">{L("Zone", "المنطقة")}</th>
+                    <th className="pb-3 pe-4 text-start">{L("Business Type", "النوع")}</th>
+                    <th className="pb-3 pe-4 text-start">{L("Sub-Orders", "الطلبات الفرعية")}</th>
+                    <th className="pb-3 pe-4 text-start">{L("Gross Sales", "إجمالي المبيعات")}</th>
+                    <th className="pb-3 pe-4 text-start">{L("Delivery Fees", "رسوم التوصيل")}</th>
+                    <th className="pb-3 text-start">{L("Platform Commission", "عمولة المنصة")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
@@ -339,10 +328,10 @@ function InsightsContent() {
                         <StatusBadge status={row.business_type} />
                       </td>
                       <td className="py-3 pe-4">{row.number_of_suborders}</td>
-                      <td className="py-3 pe-4">{row.gross_sales.toFixed(2)} EGP</td>
-                      <td className="py-3 pe-4">{row.delivery_fees.toFixed(2)} EGP</td>
+                      <td className="py-3 pe-4">{row.gross_sales.toFixed(2)} {egp}</td>
+                      <td className="py-3 pe-4">{row.delivery_fees.toFixed(2)} {egp}</td>
                       <td className="py-3 font-extrabold" style={{ color: "var(--primary)" }}>
-                        {row.platform_commission.toFixed(2)} EGP
+                        {row.platform_commission.toFixed(2)} {egp}
                       </td>
                     </tr>
                   ))}
@@ -353,51 +342,35 @@ function InsightsContent() {
         </div>
       </Card>
 
-      {/* 2. Riders Insights (Req 3.3e) */}
+      {/* 2. Riders Insights */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-5">
           <CardHeader
-            title="Top 5 Riders (Period)"
-            subtitle="Who delivered the most orders in the chosen range?"
+            title={L("Top 5 Riders (Period)", "أفضل 5 مندوبين (في الفترة)")}
+            subtitle={L("Who delivered the most orders in the chosen range?", "مين أكتر مندوبين خلّصوا توصيلات في الفترة دي؟")}
             action={
               <div className="flex items-center gap-1.5 text-xs">
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="rounded-lg border px-2 py-1"
-                />
+                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="rounded-lg border px-2 py-1" />
                 <span>–</span>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="rounded-lg border px-2 py-1"
-                />
+                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="rounded-lg border px-2 py-1" />
               </div>
             }
           />
           <div className="p-5">
             {topRiders.length === 0 ? (
-              <EmptyState title="No completed deliveries in this period" />
+              <EmptyState title={L("No completed deliveries in this period", "مفيش توصيلات مكتملة في الفترة دي")} />
             ) : (
               <div className="space-y-3">
                 {topRiders.map((r) => (
                   <div
                     key={r.rider_id}
                     className="flex items-center justify-between rounded-2xl border px-4 py-3"
-                    style={{
-                      backgroundColor: "var(--bg-soft)",
-                      borderColor: "var(--border-color)",
-                    }}
+                    style={{ backgroundColor: "var(--bg-soft)", borderColor: "var(--border-color)" }}
                   >
                     <div className="flex items-center gap-3">
                       <span
                         className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold"
-                        style={{
-                          backgroundColor: "var(--honey-soft)",
-                          color: "var(--honey-text)",
-                        }}
+                        style={{ backgroundColor: "var(--honey-soft)", color: "var(--honey-text)" }}
                       >
                         #{r.rider_rank}
                       </span>
@@ -415,8 +388,8 @@ function InsightsContent() {
 
         <Card className="lg:col-span-7">
           <CardHeader
-            title="All Riders Performance Summary"
-            subtitle="Compare completed deliveries and customer ratings across zones."
+            title={L("All Riders Performance Summary", "ملخص أداء كل المندوبين")}
+            subtitle={L("Compare completed deliveries and customer ratings across zones.", "قارن التوصيلات المكتملة وتقييمات العملاء لكل مندوب.")}
             action={
               <Button
                 size="sm"
@@ -425,12 +398,7 @@ function InsightsContent() {
                   exportRowsToCsv(
                     "tayebat-riders.csv",
                     ["Rider", "Zone", "Completed Deliveries", "Avg Rating"],
-                    riderSummary.map((r) => [
-                      r.rider_name,
-                      r.zone_name,
-                      r.completed_deliveries,
-                      r.avg_rating?.toFixed(2) ?? "",
-                    ])
+                    riderSummary.map((r) => [r.rider_name, r.zone_name, r.completed_deliveries, r.avg_rating?.toFixed(2) ?? ""])
                   )
                 }
               >
@@ -442,10 +410,10 @@ function InsightsContent() {
             <table className="w-full text-start text-sm">
               <thead className="border-b text-xs font-bold" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
                 <tr>
-                  <th className="pb-3 pe-4 text-start">Rider</th>
-                  <th className="pb-3 pe-4 text-start">Zone</th>
-                  <th className="pb-3 pe-4 text-start">Completed</th>
-                  <th className="pb-3 text-start">Avg Rating</th>
+                  <th className="pb-3 pe-4 text-start">{L("Rider", "المندوب")}</th>
+                  <th className="pb-3 pe-4 text-start">{L("Zone", "المنطقة")}</th>
+                  <th className="pb-3 pe-4 text-start">{L("Completed", "التوصيلات")}</th>
+                  <th className="pb-3 text-start">{L("Avg Rating", "متوسط التقييم")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
@@ -461,7 +429,7 @@ function InsightsContent() {
                           {r.avg_rating.toFixed(2)}
                         </span>
                       ) : (
-                        <span style={{ color: "var(--text-muted)" }}>No ratings yet</span>
+                        <span style={{ color: "var(--text-muted)" }}>{L("No ratings yet", "لسه مفيش تقييم")}</span>
                       )}
                     </td>
                   </tr>
@@ -472,12 +440,12 @@ function InsightsContent() {
         </Card>
       </div>
 
-      {/* 3. Market Insights with Horizontal Growing Revenue Bars */}
+      {/* 3. Market Insights */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader
-            title="Top Selling Products"
-            subtitle="Horizontal bars show revenue share across top sellers."
+            title={L("Top Selling Products", "المنتجات الأكثر مبيعاً")}
+            subtitle={L("Horizontal bars show revenue share across top sellers.", "الأشرطة بتوضح حصة كل منتج من المبيعات.")}
             action={
               <div className="flex items-center gap-2">
                 <Button
@@ -487,13 +455,7 @@ function InsightsContent() {
                     exportRowsToCsv(
                       "tayebat-top-products.csv",
                       ["Product", "Business", "Type", "Units Sold", "Revenue"],
-                      topProducts.map((p) => [
-                        p.product_name,
-                        p.business_name,
-                        p.business_type,
-                        p.units_sold,
-                        p.total_revenue.toFixed(2),
-                      ])
+                      topProducts.map((p) => [p.product_name, p.business_name, p.business_type, p.units_sold, p.total_revenue.toFixed(2)])
                     )
                   }
                 >
@@ -513,7 +475,6 @@ function InsightsContent() {
                   className="relative overflow-hidden rounded-xl border px-4 py-3"
                   style={{ borderColor: "var(--border-subtle)" }}
                 >
-                  {/* Growing background bar behind row */}
                   <div
                     className="pointer-events-none absolute inset-y-0 start-0 animate-bar-grow opacity-15"
                     style={{
@@ -531,13 +492,13 @@ function InsightsContent() {
                     </div>
                     <div className="flex items-center gap-4 text-xs sm:text-sm">
                       <span className="font-semibold" style={{ color: "var(--text-muted)" }}>
-                        {p.units_sold} sold
+                        {L(`${p.units_sold} sold`, `اتبع منها ${p.units_sold}`)}
                       </span>
                       <span
                         className="font-extrabold"
                         style={{ color: isPharm ? "var(--pharmacy)" : "var(--primary)" }}
                       >
-                        {p.total_revenue.toFixed(2)} EGP
+                        {p.total_revenue.toFixed(2)} {egp}
                       </span>
                     </div>
                   </div>
@@ -549,17 +510,17 @@ function InsightsContent() {
 
         <Card className="lg:col-span-5">
           <CardHeader
-            title="Business Ratings Summary"
-            subtitle="Which businesses do customers love or avoid?"
+            title={L("Business Ratings Summary", "ملخص تقييمات المتاجر")}
+            subtitle={L("Which businesses do customers love or avoid?", "أنهي متاجر العملاء بيحبوها وأنهي متاجر محتاجة تحسين؟")}
             action={<Award className="h-5 w-5" style={{ color: "var(--honey)" }} />}
           />
           <div className="overflow-x-auto p-5">
             <table className="w-full text-start text-sm">
               <thead className="border-b text-xs font-bold" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
                 <tr>
-                  <th className="pb-3 pe-4 text-start">Business</th>
-                  <th className="pb-3 pe-4 text-start">Avg Rating</th>
-                  <th className="pb-3 text-start">Reviews</th>
+                  <th className="pb-3 pe-4 text-start">{L("Business", "المتجر")}</th>
+                  <th className="pb-3 pe-4 text-start">{L("Avg Rating", "متوسط التقييم")}</th>
+                  <th className="pb-3 text-start">{L("Reviews", "التقييمات")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
@@ -573,7 +534,7 @@ function InsightsContent() {
                           {b.avg_rating.toFixed(2)}
                         </span>
                       ) : (
-                        <span style={{ color: "var(--text-muted)" }}>No reviews</span>
+                        <span style={{ color: "var(--text-muted)" }}>{L("No reviews", "مفيش تقييمات")}</span>
                       )}
                     </td>
                     <td className="py-3" style={{ color: "var(--text-muted)" }}>{b.ratings_count}</td>

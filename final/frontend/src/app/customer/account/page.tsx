@@ -2,14 +2,11 @@
 
 /**
  * Customer Account: Addresses, Masked Branded Cards, Wallet & Vouchers (3.5b & 3.5c)
- * ---------------------------------------------------------------------------
- * - Animated wallet counter.
- * - Realistic credit card look showing ONLY last 4 digits (•••• •••• •••• 1234).
- * - Visual voucher cards & address CRUD with destructive confirmation modal.
+ * Fully localized in English & polished Egyptian Arabic (RTL).
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, CreditCard, Edit2, MapPin, Plus, Ticket, Trash2, Wallet } from "lucide-react";
+import { Check, CreditCard, Edit2, LocateFixed, MapPin, Plus, Ticket, Trash2, Wallet } from "lucide-react";
 import { RoleGuard } from "@/components/layout/RoleGuard";
 import { api } from "@/lib/apiClient";
 import { useFeedback } from "@/components/ui/FeedbackBanner";
@@ -25,6 +22,7 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui/Primitives";
+import { useThemeLang } from "@/components/providers/ThemeLanguageProvider";
 import { ASSETS } from "@/lib/assetMap";
 import type {
   CustomerAddress,
@@ -34,8 +32,36 @@ import type {
   Zone,
 } from "@/types/database";
 
+const CAIRO_ZONE_COORDS: Record<string, { lat: number; lng: number }> = {
+  maadi: { lat: 29.9602, lng: 31.2569 },
+  zamalek: { lat: 30.0609, lng: 31.2197 },
+  "new cairo": { lat: 30.0074, lng: 31.4913 },
+  heliopolis: { lat: 30.0866, lng: 31.3225 },
+  "sheikh zayed": { lat: 30.0181, lng: 30.9718 },
+  "6th of october": { lat: 29.9285, lng: 30.9188 },
+  dokki: { lat: 30.0385, lng: 31.2119 },
+  "nasr city": { lat: 30.0511, lng: 31.3656 },
+};
+
+function findNearestZone(lat: number, lng: number, zones: Zone[]): Zone | null {
+  if (zones.length === 0) return null;
+  let best: Zone | null = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const z of zones) {
+    const ref = CAIRO_ZONE_COORDS[z.zone_name.trim().toLowerCase()];
+    if (!ref) continue;
+    const dist = Math.hypot(lat - ref.lat, lng - ref.lng);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = z;
+    }
+  }
+  return best ?? zones[0];
+}
+
 function CustomerAccountContent() {
-  const { notifyResult, showError } = useFeedback();
+  const { notifyResult, showError, showSuccess } = useFeedback();
+  const { L, lang, egp } = useThemeLang();
 
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
@@ -45,6 +71,9 @@ function CustomerAccountContent() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
+  const [addrInputMode, setAddrInputMode] = useState<"new" | "current">("new");
+  const [locating, setLocating] = useState(false);
+  const [detectedCoords, setDetectedCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [newAddrDesc, setNewAddrDesc] = useState("");
   const [newAddrZoneId, setNewAddrZoneId] = useState("");
 
@@ -83,10 +112,89 @@ function CustomerAccountContent() {
     loadData();
   }, [loadData]);
 
+  function handleDetectCurrentLocation() {
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      showError(
+        L(
+          "Your browser does not support location detection. Please enter your address manually.",
+          "المتصفح مش بيدعم تحديد الموقع تلقائياً. اكتب عنوانك يدوي من فضلك."
+        ),
+        -1
+      );
+      return;
+    }
+
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(5));
+        const lng = Number(pos.coords.longitude.toFixed(5));
+        setDetectedCoords({ lat, lng });
+
+        const nearest = findNearestZone(lat, lng, zones);
+        if (nearest) {
+          setNewAddrZoneId(String(nearest.zone_id));
+        }
+
+        let resolvedLabel = "";
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 4000);
+          const resp = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=${lang}`,
+            { signal: ctrl.signal }
+          );
+          clearTimeout(timer);
+          if (resp.ok) {
+            const data = await resp.json();
+            const addr = data?.address;
+            const parts = [
+              addr?.road || addr?.neighbourhood || addr?.suburb,
+              addr?.house_number,
+              addr?.city_district || addr?.city || addr?.town,
+            ].filter(Boolean);
+            if (parts.length > 0) {
+              resolvedLabel = parts.join(", ").slice(0, 140);
+            }
+          }
+        } catch {
+          // Graceful fallback if offline or geocoder unavailable
+        }
+
+        const fallbackLabel = L(
+          `Current Location${nearest ? ` — ${nearest.zone_name}` : ""} (${lat}, ${lng})`,
+          `موقعي الحالي${nearest ? ` — ${nearest.zone_name}` : ""} (${lat}, ${lng})`
+        );
+        setNewAddrDesc(resolvedLabel || fallbackLabel);
+        setLocating(false);
+        showSuccess(
+          L(
+            "Current location detected! Review the details and click Save Address.",
+            "تم تحديد موقعك الحالي بنجاح! راجع التفاصيل واضغط حفظ العنوان."
+          )
+        );
+      },
+      () => {
+        setLocating(false);
+        showError(
+          L(
+            "Location permission was denied or unavailable. Enable location access or type your address manually.",
+            "ما قدرناش نوصل لموقعك الحالي. فعّل صلاحية الموقع في المتصفح أو اكتب العنوان يدوي."
+          ),
+          -1
+        );
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }
+
   async function handleAddAddress(e: React.FormEvent) {
     e.preventDefault();
     if (!newAddrDesc.trim() || !newAddrZoneId) {
-      showError("Enter an address description and choose a delivery zone.", -1);
+      showError(
+        L("Enter an address description and choose a delivery zone.", "اكتب تفاصيل العنوان واختار منطقة التوصيل."),
+        -1
+      );
       return;
     }
     setBusy(true);
@@ -98,6 +206,7 @@ function CustomerAccountContent() {
     notifyResult(res);
     if (res.ok) {
       setNewAddrDesc("");
+      setDetectedCoords(null);
       loadData();
     }
   }
@@ -116,7 +225,7 @@ function CustomerAccountContent() {
   async function handleUpdateAddress(e: React.FormEvent) {
     e.preventDefault();
     if (!editAddr || !editDesc.trim()) {
-      showError("Enter an address description.", -1);
+      showError(L("Enter an address description.", "اكتب وصف العنوان من فضلك."), -1);
       return;
     }
     setBusy(true);
@@ -153,15 +262,21 @@ function CustomerAccountContent() {
     e.preventDefault();
     const cleaned = cardNo.replace(/\s+/g, "");
     if (!/^\d{16}$/.test(cleaned)) {
-      showError("Card number must be exactly 16 digits (numbers only).", -1);
+      showError(
+        L("Card number must be exactly 16 digits (numbers only).", "رقم البطاقة لازم يكون 16 رقم بالظبط (أرقام بس)."),
+        -1
+      );
       return;
     }
     if (!cardHolder.trim() || !cardExpiry) {
-      showError("Cardholder name and expiration date are required.", -1);
+      showError(
+        L("Cardholder name and expiration date are required.", "اسم صاحب البطاقة وتاريخ الانتهاء مطلوبين."),
+        -1
+      );
       return;
     }
     if (cardExpiry < new Date().toISOString().slice(0, 10)) {
-      showError("Expiration date cannot be in the past.", -1);
+      showError(L("Expiration date cannot be in the past.", "تاريخ انتهاء البطاقة ماينفعش يكون قديم."), -1);
       return;
     }
     setBusy(true);
@@ -179,13 +294,18 @@ function CustomerAccountContent() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading your addresses and cards..." />;
+  if (loading) {
+    return <LoadingState label={L("Loading your addresses and cards...", "بنجيب عناوينك وبطاقاتك...")} />;
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Addresses, Cards & Vouchers"
-        description="Manage your delivery locations, masked payment cards, wallet balance, and promotional vouchers."
+        title={L("Addresses, Cards & Vouchers", "العناوين والبطاقات وقسائم الخصم")}
+        description={L(
+          "Manage your delivery locations, masked payment cards, wallet balance, and promotional vouchers.",
+          "أدر عناوين التوصيل بتاعتك، وبطاقات الدفع المحفوظة، ورصيد المحفظة، وقسائم الخصم المتاحة."
+        )}
         actions={
           profile && (
             <div
@@ -197,9 +317,9 @@ function CustomerAccountContent() {
               }}
             >
               <Wallet className="h-4 w-4" />
-              <span className="text-xs font-bold">Wallet:</span>
+              <span className="text-xs font-bold">{L("Wallet:", "المحفظة:")}</span>
               <span className="text-sm font-extrabold">
-                <AnimatedCounter value={profile.wallet_balance} decimals={2} suffix=" EGP" />
+                <AnimatedCounter value={profile.wallet_balance} decimals={2} suffix={` ${egp}`} />
               </span>
             </div>
           )
@@ -210,12 +330,15 @@ function CustomerAccountContent() {
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader
-            title={`My Saved Addresses (${addresses.length})`}
-            subtitle="Choose your active delivery address or edit/delete unused addresses."
+            title={L(`My Saved Addresses (${addresses.length})`, `عناويني المحفوظة (${addresses.length})`)}
+            subtitle={L(
+              "Choose your active delivery address or edit/delete unused addresses.",
+              "اختار عنوان التوصيل الحالي أو عدّل وامسح العناوين التانية."
+            )}
           />
           <div className="p-5">
             {addresses.length === 0 ? (
-              <EmptyState title="No addresses saved yet" />
+              <EmptyState title={L("No addresses saved yet", "مفيش عناوين محفوظة لسه")} />
             ) : (
               <div className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
                 {addresses.map((a) => (
@@ -234,7 +357,7 @@ function CustomerAccountContent() {
                           {a.is_active && <StatusBadge status="Active" />}
                         </div>
                         <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                          Zone: {a.zone_name}
+                          {L("Zone:", "المنطقة:")} {a.zone_name}
                         </p>
                       </div>
                     </div>
@@ -247,7 +370,7 @@ function CustomerAccountContent() {
                           loading={busy}
                           onClick={() => handleSetActive(a.address_id)}
                         >
-                          <Check className="h-3.5 w-3.5" /> Set Active
+                          <Check className="h-3.5 w-3.5" /> {L("Set Active", "تعيين كحالي")}
                         </Button>
                       )}
                       <Button
@@ -274,19 +397,96 @@ function CustomerAccountContent() {
 
         <Card className="lg:col-span-5">
           <CardHeader
-            title="Add New Address"
-            subtitle="New addresses become your active delivery address automatically."
+            title={L("Add New Address", "إضافة عنوان جديد")}
+            subtitle={L(
+              "Enter a new location or use your current GPS location.",
+              "اكتب عنوان جديد أو استخدم موقعك الحالي مباشرة."
+            )}
           />
           <form onSubmit={handleAddAddress} className="space-y-4 p-5">
+            {/* Location Mode Switcher: New Location vs. Current Location */}
+            <div
+              className="grid grid-cols-2 rounded-xl border p-1"
+              style={{
+                backgroundColor: "var(--bg-soft)",
+                borderColor: "var(--border-color)",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setAddrInputMode("new")}
+                style={
+                  addrInputMode === "new"
+                    ? { backgroundColor: "var(--primary)", color: "#FFFFFF" }
+                    : { color: "var(--text-muted)" }
+                }
+                className="flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold cursor-pointer transition-colors"
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                {L("New Location", "عنوان جديد")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAddrInputMode("current")}
+                style={
+                  addrInputMode === "current"
+                    ? { backgroundColor: "var(--primary)", color: "#FFFFFF" }
+                    : { color: "var(--text-muted)" }
+                }
+                className="flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold cursor-pointer transition-colors"
+              >
+                <LocateFixed className="h-3.5 w-3.5" />
+                {L("Current Location", "موقعي الحالي")}
+              </button>
+            </div>
+
+            {addrInputMode === "current" && (
+              <div
+                className="rounded-xl border p-3.5 space-y-2.5 animate-page-enter"
+                style={{
+                  backgroundColor: "var(--primary-soft)",
+                  borderColor: "var(--primary)",
+                }}
+              >
+                <p className="text-xs font-semibold" style={{ color: "var(--primary-text-on-soft)" }}>
+                  {L(
+                    "Detect your live GPS coordinates and match the closest delivery zone automatically.",
+                    "حدّد موقعك الحالي تلقائياً وهنختارلك أقرب منطقة توصيل وتقدر تعدّل التفاصيل قبل الحفظ."
+                  )}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={locating}
+                  onClick={handleDetectCurrentLocation}
+                  className="w-full"
+                >
+                  <LocateFixed className="h-3.5 w-3.5" />
+                  {locating
+                    ? L("Detecting your location...", "بنحدد موقعك دلوقتي...")
+                    : L("Use My Current Location", "استخدم موقعي الحالي")}
+                </Button>
+                {detectedCoords && (
+                  <p dir="ltr" className="text-[11px] font-mono text-center opacity-80" style={{ color: "var(--primary-text-on-soft)" }}>
+                    GPS: {detectedCoords.lat}, {detectedCoords.lng}
+                  </p>
+                )}
+              </div>
+            )}
+
             <div>
               <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                Street & Building Details *
+                {L("Street & Building Details *", "الشارع ورقم العمارة والشقة *")}
               </label>
               <input
                 type="text"
                 required
                 maxLength={150}
-                placeholder="e.g. Street 9 Building 14, Apt 3"
+                placeholder={
+                  addrInputMode === "current"
+                    ? L("Click 'Use My Current Location' or edit detected address", "اضغط 'استخدم موقعي الحالي' أو عدّل العنوان")
+                    : L("e.g. Street 9 Building 14, Apt 3", "مثال: شارع 9 عمارة 14، شقة 3")
+                }
                 value={newAddrDesc}
                 onChange={(e) => setNewAddrDesc(e.target.value)}
                 className="w-full rounded-xl border px-3 py-2 text-sm"
@@ -294,7 +494,7 @@ function CustomerAccountContent() {
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                Delivery Zone *
+                {L("Delivery Zone *", "منطقة التوصيل *")}
               </label>
               <select
                 value={newAddrZoneId}
@@ -303,13 +503,13 @@ function CustomerAccountContent() {
               >
                 {zones.map((z) => (
                   <option key={z.zone_id} value={z.zone_id}>
-                    {z.zone_name} ({z.delivery_fee} EGP fee)
+                    {z.zone_name} ({z.delivery_fee} {egp} {L("fee", "توصيل")})
                   </option>
                 ))}
               </select>
             </div>
             <Button type="submit" loading={busy} className="w-full">
-              <Plus className="h-4 w-4" /> Save Address
+              <Plus className="h-4 w-4" /> {L("Save Address", "حفظ العنوان")}
             </Button>
           </form>
         </Card>
@@ -319,12 +519,15 @@ function CustomerAccountContent() {
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader
-            title={`Saved Cards (${cards.length})`}
-            subtitle="Only the last 4 digits of any card number are ever shown."
+            title={L(`Saved Cards (${cards.length})`, `بطاقاتي المحفوظة (${cards.length})`)}
+            subtitle={L(
+              "Only the last 4 digits of any card number are ever shown.",
+              "لأمانك، بنعرض آخر 4 أرقام بس من أي بطاقة."
+            )}
           />
           <div className="p-5 space-y-5">
             {cards.length === 0 ? (
-              <EmptyState title="No saved payment cards" />
+              <EmptyState title={L("No saved payment cards", "مفيش بطاقات دفع محفوظة")} />
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {cards.map((c, idx) => {
@@ -339,25 +542,28 @@ function CustomerAccountContent() {
                       className="relative overflow-hidden rounded-2xl p-5 text-white shadow-md transition-transform hover:-translate-y-0.5"
                     >
                       <div className="flex items-center justify-between">
-                        {/* Metallic EMV Chip */}
                         <div className="h-7 w-10 rounded-md bg-gradient-to-br from-[#F2D78A] to-[#B4861C] opacity-90" />
                         <span className="text-[11px] font-extrabold tracking-widest uppercase text-white/85 flex items-center gap-1">
                           <CreditCard className="h-3.5 w-3.5" />
-                          TAYEBAT PAY
+                          {L("TAYEBAT PAY", "بطاقة الطيبات")}
                         </span>
                       </div>
 
-                      <p className="mt-5 font-mono text-base tracking-[0.2em]">
+                      <p dir="ltr" className="mt-5 font-mono text-base tracking-[0.2em]">
                         •••• •••• •••• {c.last_four_digits}
                       </p>
 
                       <div className="mt-4 flex items-end justify-between text-xs">
                         <div>
-                          <p className="text-[9px] uppercase tracking-wider text-white/60">Cardholder</p>
+                          <p className="text-[9px] uppercase tracking-wider text-white/60">
+                            {L("Cardholder", "حامل البطاقة")}
+                          </p>
                           <p className="font-bold text-white">{c.card_holder_name}</p>
                         </div>
                         <div className="text-end">
-                          <p className="text-[9px] uppercase tracking-wider text-white/60">Expires</p>
+                          <p className="text-[9px] uppercase tracking-wider text-white/60">
+                            {L("Expires", "تنتهي في")}
+                          </p>
                           <p className="font-mono font-semibold text-white">{c.expiration_date}</p>
                         </div>
                       </div>
@@ -376,18 +582,18 @@ function CustomerAccountContent() {
               }}
             >
               <p className="text-xs font-extrabold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-                Add a New 16-Digit Card
+                {L("Add a New 16-Digit Card", "إضافة بطاقة جديدة (16 رقم)")}
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
-                    16-Digit Card Number *
+                    {L("16-Digit Card Number *", "رقم البطاقة (16 رقم) *")}
                   </label>
                   <input
                     type="password"
                     required
                     maxLength={16}
-                    placeholder="16 digits"
+                    placeholder={L("16 digits", "16 رقم")}
                     value={cardNo}
                     onChange={(e) => setCardNo(e.target.value)}
                     className="w-full rounded-xl border px-3 py-2 text-sm"
@@ -395,7 +601,7 @@ function CustomerAccountContent() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
-                    Cardholder Name *
+                    {L("Cardholder Name *", "الاسم على البطاقة *")}
                   </label>
                   <input
                     type="text"
@@ -410,7 +616,7 @@ function CustomerAccountContent() {
               <div className="flex flex-wrap items-end gap-3">
                 <div className="flex-1 min-w-[160px]">
                   <label className="mb-1 block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
-                    Expiration Date *
+                    {L("Expiration Date *", "تاريخ الانتهاء *")}
                   </label>
                   <input
                     type="date"
@@ -421,7 +627,7 @@ function CustomerAccountContent() {
                   />
                 </div>
                 <Button type="submit" loading={busy}>
-                  <Plus className="h-4 w-4" /> Save Card
+                  <Plus className="h-4 w-4" /> {L("Save Card", "حفظ البطاقة")}
                 </Button>
               </div>
             </form>
@@ -430,12 +636,12 @@ function CustomerAccountContent() {
 
         <Card className="lg:col-span-5">
           <CardHeader
-            title={`My Available Vouchers (${vouchers.length})`}
-            subtitle="Unused vouchers eligible for checkout."
+            title={L(`My Available Vouchers (${vouchers.length})`, `قسائمي المتاحة (${vouchers.length})`)}
+            subtitle={L("Unused vouchers eligible for checkout.", "قسائم غير مستخدمة وتقدر تطبقها وقت الدفع.")}
           />
           <div className="p-5">
             {vouchers.length === 0 ? (
-              <EmptyState icon={<Ticket className="h-7 w-7" />} title="No available vouchers" />
+              <EmptyState icon={<Ticket className="h-7 w-7" />} title={L("No available vouchers", "مفيش قسائم متاحة حالياً")} />
             ) : (
               <div className="space-y-3">
                 {vouchers.map((v) => (
@@ -450,7 +656,7 @@ function CustomerAccountContent() {
                     <div className="flex items-center gap-3">
                       <img
                         src={ASSETS.contents.voucher}
-                        alt="Voucher"
+                        alt={L("Voucher", "قسيمة")}
                         className="h-10 w-10 rounded-xl object-cover border"
                         style={{ borderColor: "var(--primary)" }}
                       />
@@ -459,7 +665,7 @@ function CustomerAccountContent() {
                           {v.promo_code}
                         </p>
                         <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                          Expires {v.expiry_date}
+                          {L("Expires", "سارية حتى")} {v.expiry_date}
                         </p>
                       </div>
                     </div>
@@ -471,7 +677,9 @@ function CustomerAccountContent() {
                         color: "var(--primary)",
                       }}
                     >
-                      {v.is_percentage ? `${v.amount}% OFF` : `${v.amount.toFixed(0)} EGP OFF`}
+                      {v.is_percentage
+                        ? L(`${v.amount}% OFF`, `خصم ${v.amount}%`)
+                        : L(`${v.amount.toFixed(0)} EGP OFF`, `خصم ${v.amount.toFixed(0)} ${egp}`)}
                     </span>
                   </div>
                 ))}
@@ -482,11 +690,11 @@ function CustomerAccountContent() {
       </div>
 
       {/* Edit Address Modal */}
-      <Modal open={Boolean(editAddr)} onClose={() => setEditAddr(null)} title="Edit Address">
+      <Modal open={Boolean(editAddr)} onClose={() => setEditAddr(null)} title={L("Edit Address", "تعديل العنوان")}>
         <form onSubmit={handleUpdateAddress} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-              Address Description *
+              {L("Address Description *", "تفاصيل العنوان *")}
             </label>
             <input
               type="text"
@@ -499,7 +707,7 @@ function CustomerAccountContent() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-              Zone *
+              {L("Zone *", "المنطقة *")}
             </label>
             <select
               value={editZoneId}
@@ -515,10 +723,10 @@ function CustomerAccountContent() {
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setEditAddr(null)}>
-              Cancel
+              {L("Cancel", "إلغاء")}
             </Button>
             <Button type="submit" loading={busy}>
-              Save Changes
+              {L("Save Changes", "حفظ التعديلات")}
             </Button>
           </div>
         </form>
@@ -529,9 +737,12 @@ function CustomerAccountContent() {
         open={Boolean(deleteAddr)}
         onCancel={() => setDeleteAddr(null)}
         onConfirm={handleDeleteAddress}
-        title={`Delete "${deleteAddr?.description}"?`}
-        consequence="This saved address will be permanently removed. If it was your active address, another saved address will become active."
-        confirmLabel="Delete Address"
+        title={L(`Delete "${deleteAddr?.description}"?`, `حذف العنوان "${deleteAddr?.description}"؟`)}
+        consequence={L(
+          "This saved address will be permanently removed. If it was your active address, another saved address will become active.",
+          "العنوان ده هيتحذف نهائياً. لو كان ده عنوانك الحالي، عنوان تاني محفوظ هيبقى العنوان الحالي."
+        )}
+        confirmLabel={L("Delete Address", "حذف العنوان")}
         loading={busy}
       />
     </div>

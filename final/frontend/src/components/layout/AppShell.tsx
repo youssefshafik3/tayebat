@@ -14,7 +14,7 @@
  * - Log out button and Change Password modal on every authenticated page.
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -22,9 +22,11 @@ import {
   BarChart3,
   Bell,
   Bike,
+  ChevronDown,
   ChevronRight,
   Command,
   Heart,
+  HelpCircle,
   Home,
   KeyRound,
   Languages,
@@ -46,9 +48,13 @@ import {
 import { api } from "@/lib/apiClient";
 import { useFeedback } from "@/components/ui/FeedbackBanner";
 import { Button, Modal } from "@/components/ui/Primitives";
+import { FaqSection } from "@/components/ui/FaqSection";
+import { TayebatChatbot } from "@/components/ui/TayebatChatbot";
+import { TeamFooter } from "@/components/layout/TeamFooter";
 import { useThemeLang } from "@/components/providers/ThemeLanguageProvider";
 import { ASSETS } from "@/lib/assetMap";
 import type {
+  CartItemRow,
   OrderReconciliationIssue,
   PlatformHealthSnapshot,
   SessionUser,
@@ -106,10 +112,13 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { notifyResult } = useFeedback();
-  const { theme, toggleTheme, lang, toggleLang, t, cartBounceTick } = useThemeLang();
+  const { theme, toggleTheme, lang, toggleLang, t, L, cartBounceTick } = useThemeLang();
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const notifMenuRef = useRef<HTMLDivElement>(null);
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
@@ -125,6 +134,8 @@ export function AppShell({
   }>({ mismatches: 0, lowRatings: 0 });
 
   const [bouncingCart, setBouncingCart] = useState(false);
+  const [cartItemCount, setCartItemCount] = useState<number>(0);
+  const [faqOpen, setFaqOpen] = useState(false);
 
   const navItems = getNavItems(user.role);
 
@@ -135,6 +146,22 @@ export function AppShell({
       return () => clearTimeout(timer);
     }
   }, [cartBounceTick]);
+
+  // Live Customer Cart item count badge in header
+  useEffect(() => {
+    if (user.role !== "Customer") return;
+    let active = true;
+    api.get<{ items: CartItemRow[] }>("/api/customer/cart").then((res) => {
+      if (!active) return;
+      if (res.ok && res.data) {
+        const totalQty = res.data.items.reduce((sum, item) => sum + item.quantity, 0);
+        setCartItemCount(totalQty);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user.role, pathname, cartBounceTick]);
 
   // Admin Ctrl+K shortcut + live alerts from Platform_Health_Snapshot & Reconcile_Order_Totals
   useEffect(() => {
@@ -162,6 +189,25 @@ export function AppShell({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [user.role, pathname]);
+
+  useEffect(() => {
+    setAccountOpen(false);
+    setNotifOpen(false);
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
+      if (notifMenuRef.current && !notifMenuRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
 
   async function handleLogout() {
     const res = await api.post("/api/auth/logout");
@@ -208,8 +254,8 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen" style={{ backgroundColor: "var(--bg-page)" }}>
-      {/* Sticky Top Navbar */}
+    <div className="min-h-screen flex flex-col">
+      {/* Sticky Top Navbar — Airy, Zero-Overflow Layout */}
       <header
         className="no-print sticky top-0 z-40 border-b backdrop-blur-md transition-colors"
         style={{
@@ -217,8 +263,8 @@ export function AppShell({
           borderColor: "var(--border-color)",
         }}
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          {/* Left: Hamburger + Tayebat Logo + Single-line Role Pill */}
+        <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          {/* Left: Hamburger + Tayebat Brand */}
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
@@ -237,29 +283,17 @@ export function AppShell({
                 className="h-9 w-9 rounded-xl object-cover shadow-xs transition-transform group-hover:scale-105 border"
                 style={{ borderColor: "var(--border-color)" }}
               />
-              <div className="flex items-center gap-2">
-                <span
-                  className="text-base font-extrabold tracking-tight whitespace-nowrap"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  {t("brandName")}
-                </span>
-                <span
-                  className="hidden sm:inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
-                  style={{
-                    backgroundColor: "var(--primary-soft)",
-                    color: "var(--primary-text-on-soft)",
-                    borderColor: "var(--primary)",
-                  }}
-                >
-                  {roleLabel}
-                </span>
-              </div>
+              <span
+                className="text-base font-extrabold tracking-tight whitespace-nowrap"
+                style={{ color: "var(--text-primary)" }}
+              >
+                {t("brandName")}
+              </span>
             </Link>
           </div>
 
           {/* Center: Clean Non-Wrapping Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1 rounded-2xl p-1" style={{ backgroundColor: "var(--bg-soft)" }}>
+          <nav className="hidden lg:flex items-center gap-1 rounded-2xl p-1.5" style={{ backgroundColor: "var(--bg-soft)" }}>
             {navItems.map((item) => {
               const active =
                 item.href === navItems[0].href
@@ -279,74 +313,40 @@ export function AppShell({
                           color: "var(--text-muted)",
                         }
                   }
-                  className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-all duration-200 ${
+                  className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-all duration-200 ${
                     active ? "shadow-sm" : "hover:opacity-100"
                   } ${item.isCart && bouncingCart ? "animate-cart-bounce" : ""}`}
                 >
                   {item.icon}
                   <span>{t(item.labelKey)}</span>
+                  {item.isCart && cartItemCount > 0 && (
+                    <span
+                      className="ms-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold leading-none"
+                      style={
+                        active
+                          ? { backgroundColor: "#FFFFFF", color: "var(--primary)" }
+                          : { backgroundColor: "var(--honey)", color: "#2B2118" }
+                      }
+                    >
+                      {cartItemCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Right: Compact Utility Controls with Tooltips */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {/* Demo Account / SQL Server Pill */}
-            <span
-              title={
-                dbMode === "mssql"
-                  ? "Connected live to the SQL Server Milestone 2 database"
-                  : "Using seeded Demo account data from seed_data.sql (switch to SQL Server via DB_MODE=mssql)"
-              }
-              className="hidden xl:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap cursor-help"
-              style={
-                dbMode === "mssql"
-                  ? {
-                      backgroundColor: "var(--primary-soft)",
-                      borderColor: "var(--primary)",
-                      color: "var(--primary-text-on-soft)",
-                    }
-                  : {
-                      backgroundColor: "var(--honey-soft)",
-                      borderColor: "var(--honey-border)",
-                      color: "var(--honey-text)",
-                    }
-              }
-            >
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{
-                  backgroundColor: dbMode === "mssql" ? "var(--primary)" : "var(--honey)",
-                }}
-              />
-              {dbMode === "mssql" ? t("sqlServer") : t("demoAccount")}
-            </span>
-
-            {/* Admin Ctrl+K Quick Jump */}
-            {user.role === "Admin" && (
-              <button
-                type="button"
-                onClick={() => setCmdOpen(true)}
-                title={t("quickJump")}
-                className="hidden sm:inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold cursor-pointer btn-micro"
-                style={{
-                  backgroundColor: "var(--bg-soft)",
-                  borderColor: "var(--border-color)",
-                  color: "var(--text-muted)",
-                }}
-              >
-                <Command className="h-3.5 w-3.5" />
-                <span className="hidden 2xl:inline">K</span>
-              </button>
-            )}
-
+          {/* Right: Streamlined Controls + Account Dropdown */}
+          <div className="flex items-center gap-2 shrink-0">
             {/* Admin Notification Bell */}
             {user.role === "Admin" && (
-              <div className="relative">
+              <div className="relative" ref={notifMenuRef}>
                 <button
                   type="button"
-                  onClick={() => setNotifOpen((prev) => !prev)}
+                  onClick={() => {
+                    setNotifOpen((prev) => !prev);
+                    setAccountOpen(false);
+                  }}
                   title={t("notifications")}
                   className="relative rounded-xl border p-2 cursor-pointer btn-micro"
                   style={{
@@ -368,13 +368,13 @@ export function AppShell({
 
                 {notifOpen && (
                   <div
-                    className="animate-modal-in absolute end-0 mt-2 w-72 rounded-2xl border p-3.5 shadow-xl z-50"
+                    className="animate-modal-in absolute end-0 mt-2.5 w-72 rounded-2xl border p-4 shadow-xl z-50"
                     style={{
                       backgroundColor: "var(--bg-raised)",
                       borderColor: "var(--border-color)",
                     }}
                   >
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b" style={{ borderColor: "var(--border-subtle)" }}>
+                    <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b" style={{ borderColor: "var(--border-subtle)" }}>
                       <span className="text-xs font-bold">{t("notifications")}</span>
                       <button
                         type="button"
@@ -385,8 +385,11 @@ export function AppShell({
                       </button>
                     </div>
                     {totalAlerts === 0 ? (
-                      <p className="text-xs py-2" style={{ color: "var(--text-muted)" }}>
-                        All clear — no order reconciliation mismatches or low ratings today.
+                      <p className="text-xs py-2 leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                        {L(
+                          "All clear — no order reconciliation mismatches or low ratings today.",
+                          "كله تمام — مفيش أي فروقات في حسابات الطلبات أو تقييمات قليلة النهاردة."
+                        )}
                       </p>
                     ) : (
                       <div className="space-y-2 text-xs">
@@ -394,7 +397,7 @@ export function AppShell({
                           <Link
                             href="/admin"
                             onClick={() => setNotifOpen(false)}
-                            className="flex items-start gap-2 rounded-xl p-2 border"
+                            className="flex items-start gap-2 rounded-xl p-2.5 border"
                             style={{
                               backgroundColor: "var(--danger-soft)",
                               borderColor: "var(--danger-border)",
@@ -403,7 +406,11 @@ export function AppShell({
                           >
                             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                             <span>
-                              <strong>{adminAlerts.mismatches}</strong> order total reconciliation warning(s). Inspect Dashboard.
+                              <strong>{adminAlerts.mismatches}</strong>{" "}
+                              {L(
+                                "order total reconciliation warning(s). Inspect Dashboard.",
+                                "تنبيه بفرق في إجمالي الطلبات. راجع الرئيسية."
+                              )}
                             </span>
                           </Link>
                         )}
@@ -411,7 +418,7 @@ export function AppShell({
                           <Link
                             href="/admin/insights"
                             onClick={() => setNotifOpen(false)}
-                            className="flex items-start gap-2 rounded-xl p-2 border"
+                            className="flex items-start gap-2 rounded-xl p-2.5 border"
                             style={{
                               backgroundColor: "var(--honey-soft)",
                               borderColor: "var(--honey-border)",
@@ -420,7 +427,11 @@ export function AppShell({
                           >
                             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                             <span>
-                              <strong>{adminAlerts.lowRatings}</strong> low rating(s) recorded today. Inspect Market Insights.
+                              <strong>{adminAlerts.lowRatings}</strong>{" "}
+                              {L(
+                                "low rating(s) recorded today. Inspect Market Insights.",
+                                "تقييمات قليلة اتسجلت النهاردة. راجع التقارير."
+                              )}
                             </span>
                           </Link>
                         )}
@@ -435,8 +446,8 @@ export function AppShell({
             <button
               type="button"
               onClick={toggleLang}
-              title={lang === "en" ? "Switch to Arabic (RTL)" : "Switch to English (LTR)"}
-              className="inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold cursor-pointer btn-micro"
+              title={lang === "en" ? "التحويل للعربية" : "Switch to English (LTR)"}
+              className="inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold cursor-pointer btn-micro"
               style={{
                 backgroundColor: "var(--bg-card)",
                 borderColor: "var(--border-color)",
@@ -444,14 +455,18 @@ export function AppShell({
               }}
             >
               <Languages className="h-3.5 w-3.5" style={{ color: "var(--primary)" }} />
-              <span>{lang === "en" ? "AR" : "EN"}</span>
+              <span>{lang === "en" ? "عربي" : "EN"}</span>
             </button>
 
             {/* Animated Sun / Moon Theme Toggle */}
             <button
               type="button"
               onClick={toggleTheme}
-              title={theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
+              title={
+                theme === "light"
+                  ? L("Switch to Dark Mode", "تفعيل الوضع الليلي")
+                  : L("Switch to Light Mode", "تفعيل الوضع النهاري")
+              }
               className="rounded-xl border p-2 cursor-pointer btn-micro"
               style={{
                 backgroundColor: "var(--bg-card)",
@@ -465,35 +480,152 @@ export function AppShell({
               </span>
             </button>
 
-            {/* Change Password icon button */}
-            <button
-              type="button"
-              onClick={() => setPwOpen(true)}
-              title={t("changePassword")}
-              className="rounded-xl border p-2 cursor-pointer btn-micro"
-              style={{
-                backgroundColor: "var(--bg-card)",
-                borderColor: "var(--border-color)",
-                color: "var(--text-muted)",
-              }}
-              aria-label="Change password"
-            >
-              <KeyRound className="h-4 w-4" />
-            </button>
+            {/* Account Dropdown Menu (houses Status, Ctrl+K, FAQ, Change Password, Logout) */}
+            <div className="relative" ref={accountMenuRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountOpen((prev) => !prev);
+                  setNotifOpen(false);
+                }}
+                className="btn-micro inline-flex items-center gap-2 rounded-2xl border ps-1.5 pe-2.5 py-1 cursor-pointer"
+                style={{
+                  backgroundColor: "var(--bg-card)",
+                  borderColor: accountOpen ? "var(--primary)" : "var(--border-color)",
+                  color: "var(--text-primary)",
+                }}
+                aria-label={L("Open account menu", "فتح قائمة الحساب")}
+              >
+                <img
+                  src={ASSETS.roleAvatar[user.role]}
+                  alt={user.displayName || user.username}
+                  className="h-7 w-7 rounded-full object-cover border"
+                  style={{ borderColor: "var(--border-color)" }}
+                />
+                <span className="hidden sm:inline max-w-[110px] truncate text-xs font-bold">
+                  {(user.displayName || user.username).split(" ")[0]}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${accountOpen ? "rotate-180" : ""}`}
+                  style={{ color: "var(--text-muted)" }}
+                />
+              </button>
 
-            {/* User Avatar + Logout */}
-            <img
-              src={ASSETS.roleAvatar[user.role]}
-              alt={user.displayName || user.username}
-              title={user.displayName || user.username}
-              className="hidden md:block h-8 w-8 rounded-full object-cover border"
-              style={{ borderColor: "var(--border-color)" }}
-            />
+              {accountOpen && (
+                <div
+                  className="animate-modal-in absolute end-0 mt-2.5 w-64 rounded-2xl border p-2 shadow-2xl z-50"
+                  style={{
+                    backgroundColor: "var(--bg-raised)",
+                    borderColor: "var(--border-color)",
+                  }}
+                >
+                  {/* Profile header + DB status */}
+                  <div
+                    className="rounded-xl p-3 mb-1.5 border"
+                    style={{
+                      backgroundColor: "var(--bg-soft)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                  >
+                    <p className="text-sm font-extrabold truncate">{user.displayName || user.username}</p>
+                    <p className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
+                      @{user.username} · {roleLabel}
+                    </p>
+                    <span
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold"
+                      style={
+                        dbMode === "mssql"
+                          ? {
+                              backgroundColor: "var(--primary-soft)",
+                              borderColor: "var(--primary)",
+                              color: "var(--primary-text-on-soft)",
+                            }
+                          : {
+                              backgroundColor: "var(--honey-soft)",
+                              borderColor: "var(--honey-border)",
+                              color: "var(--honey-text)",
+                            }
+                      }
+                    >
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{
+                          backgroundColor: dbMode === "mssql" ? "var(--primary)" : "var(--honey)",
+                        }}
+                      />
+                      {dbMode === "mssql" ? t("sqlServer") : t("demoAccount")}
+                    </span>
+                  </div>
 
-            <Button variant="outline" size="sm" onClick={handleLogout} title={t("logout")}>
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t("logout")}</span>
-            </Button>
+                  {/* Menu actions */}
+                  <div className="space-y-0.5 text-xs font-semibold">
+                    {user.role === "Admin" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          setCmdOpen(true);
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 cursor-pointer transition-colors hover:bg-white/5"
+                        style={{ color: "var(--text-primary)" }}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Command className="h-4 w-4" style={{ color: "var(--primary)" }} />
+                          {t("quickJump")}
+                        </span>
+                        <span
+                          className="rounded-md border px-1.5 py-0.5 font-mono text-[10px]"
+                          style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}
+                        >
+                          Ctrl+K
+                        </span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        setFaqOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 cursor-pointer transition-colors hover:bg-white/5"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      <HelpCircle className="h-4 w-4" style={{ color: "var(--honey)" }} />
+                      {L("Help & FAQs", "الأسئلة الشائعة والمساعدة")}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        setPwOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 cursor-pointer transition-colors hover:bg-white/5"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      <KeyRound className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
+                      {t("changePassword")}
+                    </button>
+
+                    <div className="my-1.5 border-t" style={{ borderColor: "var(--border-subtle)" }} />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        handleLogout();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 cursor-pointer transition-colors"
+                      style={{ color: "var(--danger)" }}
+                    >
+                      <LogOut className="h-4 w-4" />
+                      {t("logout")}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -525,7 +657,19 @@ export function AppShell({
                     className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
                   >
                     {item.icon}
-                    {t(item.labelKey)}
+                    <span>{t(item.labelKey)}</span>
+                    {item.isCart && cartItemCount > 0 && (
+                      <span
+                        className="ms-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold"
+                        style={
+                          active
+                            ? { backgroundColor: "#FFFFFF", color: "var(--primary)" }
+                            : { backgroundColor: "var(--honey)", color: "#2B2118" }
+                        }
+                      >
+                        {cartItemCount}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -542,7 +686,7 @@ export function AppShell({
           borderColor: "var(--border-subtle)",
         }}
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-1.5 text-xs sm:px-6">
+        <div className="mx-auto flex max-w-[1240px] items-center justify-between px-4 py-2 text-xs sm:px-6">
           <div className="flex items-center gap-1.5" style={{ color: "var(--text-muted)" }}>
             <Link href={navItems[0].href} className="font-semibold hover:underline">
               {t("brandName")} · {roleLabel}
@@ -559,7 +703,7 @@ export function AppShell({
               <>
                 <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
                 <span className="font-bold" style={{ color: "var(--text-primary)" }}>
-                  Store Menu
+                  {L("Store Menu", "صفحة المتجر والمنتجات")}
                 </span>
               </>
             )}
@@ -570,17 +714,31 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Main Content Container with smooth page transition */}
-      <main key={pathname} className="mx-auto max-w-7xl px-4 py-6 sm:px-6 animate-page-enter">
+      {/* Main Content Container with generous breathing room */}
+      <main key={pathname} className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-7 pb-16 sm:px-6 sm:pt-8 animate-page-enter">
         {children}
       </main>
+
+      <TeamFooter />
+
+      {/* Floating Role-Aware Bilingual Assistant */}
+      <TayebatChatbot role={user.role} displayName={user.displayName || user.username} />
+
+      {/* FAQ Modal */}
+      <Modal
+        open={faqOpen}
+        onClose={() => setFaqOpen(false)}
+        title={L("Frequently Asked Questions", "الأسئلة الشائعة")}
+      >
+        <FaqSection compact />
+      </Modal>
 
       {/* Change Password Modal */}
       <Modal open={pwOpen} onClose={() => setPwOpen(false)} title={t("changePassword")}>
         <form onSubmit={handleChangePassword} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
-              Current Password
+              {L("Current Password", "كلمة السر الحالية")}
             </label>
             <input
               type="password"
@@ -592,7 +750,7 @@ export function AppShell({
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
-              New Password
+              {L("New Password", "كلمة السر الجديدة")}
             </label>
             <input
               type="password"
@@ -604,7 +762,7 @@ export function AppShell({
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
-              Repeat New Password
+              {L("Repeat New Password", "تأكيد كلمة السر الجديدة")}
             </label>
             <input
               type="password"
@@ -619,7 +777,7 @@ export function AppShell({
               {t("cancel")}
             </Button>
             <Button type="submit" loading={pwLoading}>
-              Update Password
+              {L("Update Password", "حفظ كلمة السر")}
             </Button>
           </div>
         </form>
@@ -627,7 +785,7 @@ export function AppShell({
 
       {/* Admin Ctrl+K Command Palette */}
       {user.role === "Admin" && (
-        <Modal open={cmdOpen} onClose={() => setCmdOpen(false)} title="Quick Command Palette (Ctrl+K)">
+        <Modal open={cmdOpen} onClose={() => setCmdOpen(false)} title={t("quickJump")}>
           <div className="space-y-3">
             <div className="relative">
               <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 opacity-50" />
@@ -636,7 +794,10 @@ export function AppShell({
                 autoFocus
                 value={cmdQuery}
                 onChange={(e) => setCmdQuery(e.target.value)}
-                placeholder="Jump to Dashboard, Governance, Vouchers, Zones, Insights..."
+                placeholder={L(
+                  "Jump to Dashboard, Governance, Vouchers, Zones, Insights...",
+                  "ابحث للانتقال السريع: الرئيسية، المتاجر، القسائم، المناطق، التقارير..."
+                )}
                 className="w-full rounded-xl border ps-9 pe-3 py-2 text-sm"
               />
             </div>

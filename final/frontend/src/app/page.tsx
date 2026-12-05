@@ -2,15 +2,7 @@
 
 /**
  * Start Page — Tayebat Login & Registration Portal (نظام الطيبات)
- * ---------------------------------------------------------------------------
- * Requirement 3.1(c) & 3.1(e):
- * - Opens on a start page with Login and Register for each user type
- *   (Admins are Login Only).
- * - Validates required fields, 11-digit phones, dates, and hides passwords
- *   with show/hide toggle and live password strength meter.
- * - Includes custom Tayebat logo, hero artwork, role-specific illustrations,
- *   organic wave divider, dark/light toggle, EN/AR RTL toggle, and instant
- *   Guest "Try Demo Account" shortcuts backed by `seed_data.sql`.
+ * Fully localized in English & polished Egyptian Arabic (RTL).
  */
 
 import React, { useEffect, useState } from "react";
@@ -21,6 +13,7 @@ import {
   EyeOff,
   Languages,
   Leaf,
+  MapPin,
   Moon,
   Sparkles,
   Sun,
@@ -29,6 +22,9 @@ import {
 import { api } from "@/lib/apiClient";
 import { AlertBanner, useFeedback } from "@/components/ui/FeedbackBanner";
 import { Button, Card } from "@/components/ui/Primitives";
+import { FaqSection } from "@/components/ui/FaqSection";
+import { TayebatChatbot } from "@/components/ui/TayebatChatbot";
+import { TeamFooter } from "@/components/layout/TeamFooter";
 import { useThemeLang } from "@/components/providers/ThemeLanguageProvider";
 import { ASSETS } from "@/lib/assetMap";
 import { getPasswordStrength } from "@/lib/formatters";
@@ -49,7 +45,7 @@ const ROLE_META: Record<
     label: "Customer",
     labelAr: "عميل",
     subtitle: "Choose Restaurants or Pharmacies, build carts, and track live ETAs",
-    subtitleAr: "اختر بين المطاعم والصيدليات، جهّز سلتك وتتبع طلبك لحظياً",
+    subtitleAr: "اختار بين المطاعم والصيدليات، جهّز سلتك وتابع طلبك لحظة بلحظة",
     canRegister: true,
     home: "/customer",
   },
@@ -57,7 +53,7 @@ const ROLE_META: Record<
     label: "Partner",
     labelAr: "شريك",
     subtitle: "Register your restaurant or pharmacy, manage products & promos",
-    subtitleAr: "سجّل مطعمك أو صيدليتك وأدر المنتجات والخصومات والمبيعات",
+    subtitleAr: "سجّل مطعمك أو صيدليتك، وأدر منتجاتك وعروضك ومبيعاتك بسهولة",
     canRegister: true,
     home: "/partner",
   },
@@ -73,7 +69,7 @@ const ROLE_META: Record<
     label: "Admin",
     labelAr: "مدير النظام",
     subtitle: "Govern businesses, zones, vouchers, blacklists & platform insights",
-    subtitleAr: "إدارة المتاجر والمناطق والقسائم والحظر وتقارير المنصة",
+    subtitleAr: "إدارة المتاجر والمناطق والقسائم والحظر وتقارير المنصة بالكامل",
     canRegister: false,
     home: "/admin",
   },
@@ -82,23 +78,24 @@ const ROLE_META: Record<
 const DEMO_ACCOUNTS: {
   role: UserRole;
   label: string;
+  labelAr: string;
   username: string;
   password: string;
 }[] = [
-  { role: "Customer", label: "Customer · Ahmed (500 EGP)", username: "ahmed.salem", password: "Pass@017" },
-  { role: "Customer", label: "Customer · Sara", username: "sara.mostafa", password: "Pass@018" },
-  { role: "Admin", label: "Super Admin · Mona", username: "mona.hassan", password: "Pass@001" },
-  { role: "Admin", label: "Zone Admin · Karim (Maadi)", username: "karim.adel", password: "Pass@002" },
-  { role: "Partner", label: "Partner · Koshary El Tahrir", username: "tarek.fouad", password: "Pass@004" },
-  { role: "Partner", label: "Partner · Seif Pharmacy", username: "seif.mahmoud", password: "Pass@006" },
-  { role: "Partner", label: "Partner · New (Mai)", username: "mai.lotfy", password: "Pass@011" },
-  { role: "Rider", label: "Rider · Ali (Maadi)", username: "ali.ibrahim", password: "Pass@012" },
+  { role: "Customer", label: "Customer · Ahmed (500 EGP)", labelAr: "عميل · أحمد سالم (500 جنيه)", username: "ahmed.salem", password: "Pass@017" },
+  { role: "Customer", label: "Customer · Sara", labelAr: "عميل · سارة مصطفى", username: "sara.mostafa", password: "Pass@018" },
+  { role: "Admin", label: "Super Admin · Mona", labelAr: "مدير عام · منى حسن", username: "mona.hassan", password: "Pass@001" },
+  { role: "Admin", label: "Zone Admin · Karim (Maadi)", labelAr: "مدير منطقة · كريم (المعادي)", username: "karim.adel", password: "Pass@002" },
+  { role: "Partner", label: "Partner · Koshary El Tahrir", labelAr: "شريك · كشري التحرير", username: "tarek.fouad", password: "Pass@004" },
+  { role: "Partner", label: "Partner · Seif Pharmacy", labelAr: "شريك · صيدلية سيف", username: "seif.mahmoud", password: "Pass@006" },
+  { role: "Partner", label: "Partner · New (Mai)", labelAr: "شريك جديد · مي لطفي", username: "mai.lotfy", password: "Pass@011" },
+  { role: "Rider", label: "Rider · Ali (Maadi)", labelAr: "مندوب · علي إبراهيم (المعادي)", username: "ali.ibrahim", password: "Pass@012" },
 ];
 
 export default function StartPage() {
   const router = useRouter();
   const { notifyResult } = useFeedback();
-  const { theme, toggleTheme, lang, toggleLang, t } = useThemeLang();
+  const { theme, toggleTheme, lang, toggleLang, t, L, egp } = useThemeLang();
 
   const [role, setRole] = useState<UserRole>("Customer");
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -109,11 +106,9 @@ export default function StartPage() {
   const [formError, setFormError] = useState<{ msg: string; code?: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Login fields
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
-  // Registration fields
   const [firstName, setFirstName] = useState("");
   const [middleName, setMiddleName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -172,7 +167,13 @@ export default function StartPage() {
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     if (!username.trim() || !password) {
-      setFormError({ msg: "Please enter both your username and password.", code: -1 });
+      setFormError({
+        msg: L(
+          "Please enter both your username and password.",
+          "من فضلك اكتب اسم المستخدم وكلمة السر الأول."
+        ),
+        code: -1,
+      });
       return;
     }
     await signInWithCredentials(role, username, password);
@@ -184,25 +185,40 @@ export default function StartPage() {
 
     if (!firstName.trim() || !lastName.trim() || !regUsername.trim() || !regPassword || !email.trim()) {
       setFormError({
-        msg: "Please fill in all required fields (First Name, Last Name, Username, Email, Password).",
+        msg: L(
+          "Please fill in all required fields (First Name, Last Name, Username, Email, Password).",
+          "املا كل الخانات المطلوبة (الاسم الأول، الاسم الأخير، اسم المستخدم، الإيميل، وكلمة السر)."
+        ),
         code: -1,
       });
       return;
     }
     if (phone.trim() && !/^\d{11}$/.test(phone.trim())) {
       setFormError({
-        msg: "Phone number must be exactly 11 digits (numbers only, e.g. 01012345678).",
+        msg: L(
+          "Phone number must be exactly 11 digits (numbers only, e.g. 01012345678).",
+          "رقم الموبايل لازم يكون 11 رقم بالظبط (أرقام بس زي 01012345678)."
+        ),
         code: -1,
       });
       return;
     }
     if (dob && dob > new Date().toISOString().slice(0, 10)) {
-      setFormError({ msg: "Date of birth cannot be in the future.", code: -1 });
+      setFormError({
+        msg: L(
+          "Date of birth cannot be in the future.",
+          "تاريخ الميلاد مش ممكن يكون في المستقبل."
+        ),
+        code: -1,
+      });
       return;
     }
     if (role === "Rider" && (!vehicleType.trim() || !plateNo.trim() || !licenseNo.trim() || !zoneId)) {
       setFormError({
-        msg: "Riders must provide vehicle type, plate number, license number, and delivery zone.",
+        msg: L(
+          "Riders must provide vehicle type, plate number, license number, and delivery zone.",
+          "المندوب لازم يدخل نوع الوسيلة، رقم اللوحة، رقم الرخصة، ومنطقة التوصيل."
+        ),
         code: -1,
       });
       return;
@@ -239,10 +255,18 @@ export default function StartPage() {
   }
 
   const strength = regPassword ? getPasswordStrength(regPassword) : null;
+  const currentRoleLabel = lang === "ar" ? ROLE_META[role].labelAr : ROLE_META[role].label;
+
+  const ZONE_AR_NAMES: Record<string, string> = {
+    Maadi: "المعادي",
+    Zamalek: "الزمالك",
+    "New Cairo": "القاهرة الجديدة",
+    Heliopolis: "مصر الجديدة",
+  };
 
   return (
-    <div className="min-h-screen overflow-x-hidden" style={{ backgroundColor: "var(--bg-page)" }}>
-      {/* Hero Banner Section with subtle botanical motifs & organic wave divider */}
+    <div className="min-h-screen overflow-x-hidden">
+      {/* Hero Section */}
       <section
         className="relative overflow-hidden border-b"
         style={{
@@ -250,7 +274,6 @@ export default function StartPage() {
           borderColor: "var(--border-subtle)",
         }}
       >
-        {/* Subtle Floating Leaves */}
         <Leaf
           className="pointer-events-none absolute top-10 start-8 h-16 w-16 opacity-[0.07] animate-float-slow"
           style={{ color: "var(--primary)" }}
@@ -266,13 +289,13 @@ export default function StartPage() {
             <div className="flex items-center gap-3.5 animate-logo-in">
               <img
                 src={ASSETS.appLogo}
-                alt="Tayebat Bowl Logo"
+                alt={L("Tayebat Bowl Logo", "شعار الطيبات")}
                 className="h-12 w-12 rounded-2xl object-cover shadow-md border"
                 style={{ borderColor: "var(--border-color)" }}
               />
               <div>
                 <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight" style={{ color: "var(--text-primary)" }}>
-                  {lang === "ar" ? "نظام الطيبات للتوصيل" : "Tayebat Delivery Platform"}
+                  {L("Tayebat Delivery Platform", "منصة الطيبات للتوصيل")}
                 </h1>
                 <p className="text-xs sm:text-sm" style={{ color: "var(--text-muted)" }}>
                   {t("brandTagline")}
@@ -284,8 +307,8 @@ export default function StartPage() {
               <span
                 title={
                   dbMode === "mssql"
-                    ? "Connected live to SQL Server Milestone 2 database"
-                    : "Seeded demo account environment using seed_data.sql"
+                    ? L("Connected live to SQL Server Milestone 2 database", "متصل مباشرة بقاعدة بيانات SQL Server")
+                    : L("Seeded demo account environment using seed_data.sql", "شغال ببيانات تجريبية جاهزة من seed_data.sql")
                 }
                 className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold cursor-help"
                 style={
@@ -332,7 +355,7 @@ export default function StartPage() {
                   borderColor: "var(--border-color)",
                   color: "var(--honey)",
                 }}
-                aria-label="Toggle theme"
+                aria-label={L("Toggle theme", "تبديل الوضع الليلي")}
               >
                 {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
@@ -342,7 +365,8 @@ export default function StartPage() {
           {/* Hero Content + Custom Start Page Hero Artwork */}
           <div className="grid items-center gap-6 lg:grid-cols-12">
             <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold"
+              <div
+                className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold"
                 style={{
                   backgroundColor: "var(--primary-soft)",
                   borderColor: "var(--primary)",
@@ -350,19 +374,26 @@ export default function StartPage() {
                 }}
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>{lang === "ar" ? "مطاعم وصيدليات منطقتك في مكان واحد" : "Restaurants & Pharmacies · One Unified Platform"}</span>
+                <span>
+                  {L(
+                    "Restaurants & Pharmacies · One Unified Platform",
+                    "مطاعم وصيدليات منطقتك كلها في مكان واحد"
+                  )}
+                </span>
               </div>
 
               <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight" style={{ color: "var(--text-primary)" }}>
-                {lang === "ar"
-                  ? "توصيل سريع ودقيق من أفضل المطاعم والصيدليات القريبة منك"
-                  : "Warm local meals & trusted pharmacy essentials, delivered fast."}
+                {L(
+                  "Warm local meals & trusted pharmacy essentials, delivered fast.",
+                  "أكلك السخن وطلبات الصيدلية بتوصلك لحد باب البيت بسرعة وأمان."
+                )}
               </h2>
 
               <p className="text-sm sm:text-base max-w-xl leading-relaxed" style={{ color: "var(--text-muted)" }}>
-                {lang === "ar"
-                  ? "سجّل دخولك كعميل أو شريك أو مندوب أو مدير للوصول إلى لوحتك المخصصة المرتبطة مباشرة بقاعدة البيانات."
-                  : "Dedicated portals for Customers, Restaurant & Pharmacy Partners, Riders, and Platform Admins — powered by Milestone 2 database procedures."}
+                {L(
+                  "Dedicated portals for Customers, Restaurant & Pharmacy Partners, Riders, and Platform Admins — powered by Milestone 2 database procedures.",
+                  "بوابات مخصصة للعملاء، وأصحاب المطاعم والصيدليات، ومندوبي التوصيل، ومديري المنصة — متصلة مباشرة بقاعدة البيانات."
+                )}
               </p>
 
               {/* One-click Guest Demo Launcher */}
@@ -373,7 +404,7 @@ export default function StartPage() {
                   onClick={() => signInWithCredentials("Customer", "ahmed.salem", "Pass@017")}
                 >
                   <Zap className="h-4 w-4" />
-                  {lang === "ar" ? "جرّب كعميل فوراً (أحمد)" : "Try as Guest Customer (Ahmed)"}
+                  {L("Try as Guest Customer (Ahmed)", "جرّب كعميل على طول (أحمد)")}
                 </Button>
                 <Button
                   size="md"
@@ -381,9 +412,35 @@ export default function StartPage() {
                   loading={submitting}
                   onClick={() => signInWithCredentials("Admin", "mona.hassan", "Pass@001")}
                 >
-                  {lang === "ar" ? "جرّب كمدير عام (منى)" : "Try Super Admin (Mona)"}
+                  {L("Try Super Admin (Mona)", "جرّب كمدير عام (منى)")}
                 </Button>
               </div>
+
+              {/* Cairo Zone Coverage Strip */}
+              {zones.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  <span
+                    className="inline-flex items-center gap-1.5 text-xs font-bold"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    <MapPin className="h-3.5 w-3.5" style={{ color: "var(--primary)" }} />
+                    {L("Delivering across:", "بنوصّل في:")}
+                  </span>
+                  {zones.map((z) => (
+                    <span
+                      key={z.zone_id}
+                      className="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: "var(--bg-soft)",
+                        borderColor: "var(--border-color)",
+                        color: "var(--text-primary)",
+                      }}
+                    >
+                      {lang === "ar" ? (ZONE_AR_NAMES[z.zone_name] ?? z.zone_name) : z.zone_name}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="lg:col-span-5">
@@ -393,16 +450,19 @@ export default function StartPage() {
               >
                 <img
                   src={ASSETS.startHero}
-                  alt="Tayebat delivery platform"
+                  alt={L("Tayebat delivery platform", "منصة الطيبات")}
                   className="h-56 sm:h-64 w-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
                 <div className="absolute bottom-3 inset-x-3 flex items-center justify-between gap-2">
                   <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#2B2118] shadow-xs">
-                    🍽️ Restaurants
+                    🍽️ {t("restaurants")}
                   </span>
-                  <span className="rounded-full px-3 py-1 text-xs font-bold text-white shadow-xs" style={{ backgroundColor: "var(--pharmacy)" }}>
-                    💊 Pharmacies
+                  <span
+                    className="rounded-full px-3 py-1 text-xs font-bold text-white shadow-xs"
+                    style={{ backgroundColor: "var(--pharmacy)" }}
+                  >
+                    💊 {t("pharmacies")}
                   </span>
                 </div>
               </div>
@@ -437,12 +497,12 @@ export default function StartPage() {
             }}
           >
             <span>
-              You are currently signed in as{" "}
+              {L("You are currently signed in as", "إنت مسجّل دخول دلوقتي بحساب")}{" "}
               <strong>{existingSession.displayName || existingSession.username}</strong> (
-              {existingSession.role}).
+              {t(existingSession.role)}).
             </span>
             <Button size="sm" onClick={() => router.push(ROLE_META[existingSession.role].home)}>
-              Continue to {existingSession.role} Home
+              {L(`Continue to ${existingSession.role} Home`, `كمل لصفحة ${t(existingSession.role)}`)}
               <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </Button>
           </div>
@@ -475,7 +535,7 @@ export default function StartPage() {
                     >
                       <img
                         src={ASSETS.roleAvatar[r]}
-                        alt={meta.label}
+                        alt={lang === "ar" ? meta.labelAr : meta.label}
                         className="h-12 w-12 shrink-0 rounded-xl object-cover border shadow-xs"
                         style={{ borderColor: selected ? "var(--primary)" : "var(--border-color)" }}
                       />
@@ -510,10 +570,13 @@ export default function StartPage() {
             <Card className="p-5">
               <div className="flex items-center gap-2 text-sm font-bold" style={{ color: "var(--text-primary)" }}>
                 <Sparkles className="h-4 w-4" style={{ color: "var(--honey)" }} />
-                <span>{t("tryGuestDemo")} (seed_data.sql)</span>
+                <span>{L("Try a Demo Account (seed_data.sql)", "حسابات تجريبية جاهزة")}</span>
               </div>
               <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
-                Click any seeded account to auto-fill credentials (or double-click to sign in immediately).
+                {L(
+                  "Click any seeded account to auto-fill credentials (or double-click to sign in immediately).",
+                  "اضغط على أي حساب عشان يملا البيانات لوحده، أو اضغط مرتين عشان تدخل على طول."
+                )}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {DEMO_ACCOUNTS.map((acc) => (
@@ -535,7 +598,7 @@ export default function StartPage() {
                       color: "var(--text-primary)",
                     }}
                   >
-                    {acc.label}
+                    {lang === "ar" ? acc.labelAr : acc.label}
                   </button>
                 ))}
               </div>
@@ -545,7 +608,6 @@ export default function StartPage() {
           {/* Right Column: Role Banner + Login / Register Form */}
           <div className="lg:col-span-7">
             <Card className="overflow-hidden">
-              {/* Role-specific Illustration Header */}
               <div className="relative h-36 sm:h-40 w-full overflow-hidden border-b" style={{ borderColor: "var(--border-subtle)" }}>
                 <img
                   key={role}
@@ -557,13 +619,20 @@ export default function StartPage() {
                 <div className="absolute bottom-3.5 inset-x-5 flex flex-wrap items-end justify-between gap-3">
                   <div>
                     <h2 className="text-xl font-extrabold text-white drop-shadow-xs">
-                      {lang === "ar" ? ROLE_META[role].labelAr : role}{" "}
-                      {mode === "login" ? t("signIn") : t("register")}
+                      {mode === "login"
+                        ? L(`${role} Sign In`, `دخول ${currentRoleLabel}`)
+                        : L(`${role} Registration`, `حساب ${currentRoleLabel} جديد`)}
                     </h2>
                     <p className="text-xs text-white/85 mt-0.5">
                       {mode === "login"
-                        ? `Sign in with your ${role.toLowerCase()} username and password.`
-                        : `Create a new ${role.toLowerCase()} account on Tayebat.`}
+                        ? L(
+                            `Sign in with your ${role.toLowerCase()} username and password.`,
+                            `ادخل باسم المستخدم وكلمة السر بتوع حساب ${currentRoleLabel}.`
+                          )
+                        : L(
+                            `Create a new ${role.toLowerCase()} account on Tayebat.`,
+                            `اعمل حساب ${currentRoleLabel} جديد على منصة الطيبات.`
+                          )}
                     </p>
                   </div>
 
@@ -603,7 +672,7 @@ export default function StartPage() {
                   <div className="mb-5">
                     <AlertBanner
                       variant="error"
-                      title="Could not proceed"
+                      title={L("Could not proceed", "حصلت مشكلة")}
                       message={formError.msg}
                       code={formError.code}
                     />
@@ -614,21 +683,25 @@ export default function StartPage() {
                   <form onSubmit={handleLogin} className="space-y-4">
                     <div>
                       <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                        Username *
+                        {L("Username *", "اسم المستخدم *")}
                       </label>
                       <input
                         type="text"
                         required
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        placeholder={role === "Admin" ? "e.g. mona.hassan" : "Enter your username"}
+                        placeholder={
+                          role === "Admin"
+                            ? L("e.g. mona.hassan", "مثال: mona.hassan")
+                            : L("Enter your username", "اكتب اسم المستخدم بتاعك")
+                        }
                         className="w-full rounded-xl border px-3.5 py-2.5 text-sm"
                       />
                     </div>
 
                     <div>
                       <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                        Password *
+                        {L("Password *", "كلمة السر *")}
                       </label>
                       <div className="relative">
                         <input
@@ -636,14 +709,14 @@ export default function StartPage() {
                           required
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Enter your password"
+                          placeholder={L("Enter your password", "اكتب كلمة السر")}
                           className="w-full rounded-xl border ps-3.5 pe-10 py-2.5 text-sm"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
                           className="absolute end-3 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100 cursor-pointer"
-                          aria-label="Toggle password visibility"
+                          aria-label={L("Toggle password visibility", "إظهار أو إخفاء كلمة السر")}
                         >
                           {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
@@ -651,7 +724,7 @@ export default function StartPage() {
                     </div>
 
                     <Button type="submit" size="lg" loading={submitting} className="w-full">
-                      {t("signIn")} ({role})
+                      {L(`Sign In as ${role}`, `تسجيل الدخول كـ ${currentRoleLabel}`)}
                     </Button>
                   </form>
                 ) : (
@@ -659,7 +732,7 @@ export default function StartPage() {
                     <div className="grid gap-3.5 sm:grid-cols-3">
                       <div>
                         <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                          First Name *
+                          {L("First Name *", "الاسم الأول *")}
                         </label>
                         <input
                           type="text"
@@ -672,7 +745,7 @@ export default function StartPage() {
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                          Middle Name
+                          {L("Middle Name", "الاسم الأوسط")}
                         </label>
                         <input
                           type="text"
@@ -684,7 +757,7 @@ export default function StartPage() {
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                          Last Name *
+                          {L("Last Name *", "الاسم الأخير *")}
                         </label>
                         <input
                           type="text"
@@ -700,7 +773,7 @@ export default function StartPage() {
                     <div className="grid gap-3.5 sm:grid-cols-2">
                       <div>
                         <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                          Username *
+                          {L("Username *", "اسم المستخدم *")}
                         </label>
                         <input
                           type="text"
@@ -713,7 +786,7 @@ export default function StartPage() {
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                          Email *
+                          {L("Email *", "البريد الإلكتروني *")}
                         </label>
                         <input
                           type="email"
@@ -729,7 +802,7 @@ export default function StartPage() {
                     <div className="grid gap-3.5 sm:grid-cols-3">
                       <div>
                         <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                          Password *
+                          {L("Password *", "كلمة السر *")}
                         </label>
                         <div className="relative">
                           <input
@@ -744,7 +817,7 @@ export default function StartPage() {
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
                             className="absolute end-2.5 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100 cursor-pointer"
-                            aria-label="Toggle password visibility"
+                            aria-label={L("Toggle password visibility", "إظهار أو إخفاء كلمة السر")}
                           >
                             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                           </button>
@@ -772,7 +845,7 @@ export default function StartPage() {
 
                       <div>
                         <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                          Phone (11 digits)
+                          {L("Phone (11 digits)", "رقم الموبايل (11 رقم)")}
                         </label>
                         <input
                           type="tel"
@@ -786,7 +859,7 @@ export default function StartPage() {
 
                       <div>
                         <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                          Date of Birth
+                          {L("Date of Birth", "تاريخ الميلاد")}
                         </label>
                         <input
                           type="date"
@@ -806,27 +879,27 @@ export default function StartPage() {
                         }}
                       >
                         <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-                          Rider Vehicle & Zone Details
+                          {L("Rider Vehicle & Zone Details", "بيانات وسيلة التوصيل والمنطقة")}
                         </p>
                         <div className="grid gap-3.5 sm:grid-cols-2">
                           <div>
                             <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                              Vehicle Type *
+                              {L("Vehicle Type *", "نوع الوسيلة *")}
                             </label>
                             <select
                               value={vehicleType}
                               onChange={(e) => setVehicleType(e.target.value)}
                               className="w-full rounded-xl border px-3 py-2 text-sm"
                             >
-                              <option value="Motorcycle">Motorcycle</option>
-                              <option value="Bicycle">Bicycle</option>
-                              <option value="Car">Car</option>
-                              <option value="Scooter">Scooter</option>
+                              <option value="Motorcycle">{L("Motorcycle", "موتوسيكل")}</option>
+                              <option value="Bicycle">{L("Bicycle", "عجلة")}</option>
+                              <option value="Car">{L("Car", "عربية")}</option>
+                              <option value="Scooter">{L("Scooter", "سكوتر")}</option>
                             </select>
                           </div>
                           <div>
                             <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                              Delivery Zone *
+                              {L("Delivery Zone *", "منطقة التوصيل *")}
                             </label>
                             <select
                               value={zoneId}
@@ -835,14 +908,14 @@ export default function StartPage() {
                             >
                               {zones.map((z) => (
                                 <option key={z.zone_id} value={z.zone_id}>
-                                  {z.zone_name} ({z.delivery_fee} EGP fee)
+                                  {z.zone_name} ({z.delivery_fee} {egp} {L("fee", "توصيل")})
                                 </option>
                               ))}
                             </select>
                           </div>
                           <div>
                             <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                              Plate Number *
+                              {L("Plate Number *", "رقم اللوحة *")}
                             </label>
                             <input
                               type="text"
@@ -856,7 +929,7 @@ export default function StartPage() {
                           </div>
                           <div>
                             <label className="mb-1 block text-xs font-bold" style={{ color: "var(--text-muted)" }}>
-                              License Number *
+                              {L("License Number *", "رقم الرخصة *")}
                             </label>
                             <input
                               type="text"
@@ -873,7 +946,7 @@ export default function StartPage() {
                     )}
 
                     <Button type="submit" size="lg" loading={submitting} className="w-full">
-                      Create {role} Account
+                      {L(`Create ${role} Account`, `إنشاء حساب ${currentRoleLabel}`)}
                     </Button>
                   </form>
                 )}
@@ -881,7 +954,17 @@ export default function StartPage() {
             </Card>
           </div>
         </div>
+
+        {/* Frequently Asked Questions Section on Login & Sign-Up Start Page */}
+        <section id="faqs" className="mt-10">
+          <Card className="p-6 sm:p-8">
+            <FaqSection />
+          </Card>
+        </section>
       </div>
+
+      <TeamFooter />
+      <TayebatChatbot role="Guest" />
     </div>
   );
 }

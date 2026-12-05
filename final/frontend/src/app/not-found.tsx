@@ -1,7 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { ASSETS } from "@/lib/assetMap";
+import { useThemeLang } from "@/components/providers/ThemeLanguageProvider";
 
 export default function NotFound() {
+  const { L } = useThemeLang();
   return (
     <div
       className="min-h-screen flex items-center justify-center p-6"
@@ -13,20 +17,25 @@ export default function NotFound() {
       >
         <img
           src={ASSETS.errors["404"]}
-          alt="Page not found"
+          alt={L("Page not found", "الصفحة مش موجودة")}
           className="mx-auto mb-5 h-44 w-full rounded-2xl object-cover border"
           style={{ borderColor: "var(--border-color)" }}
         />
-        <h1 className="text-2xl font-extrabold">Page Not Found</h1>
+        <h1 className="text-2xl font-extrabold">
+          {L("Page Not Found", "الصفحة دي مش موجودة")}
+        </h1>
         <p className="mt-2 text-sm" style={{ color: "var(--text-muted)" }}>
-          We couldn&apos;t find the page you were looking for. Head back to the Tayebat portal to continue navigating.
+          {L(
+            "We couldn't find the page you were looking for. Head back to the Tayebat portal to continue navigating.",
+            "ما لقيناش الصفحة اللي بتدور عليها. ارجع للصفحة الرئيسية في الطيبات وكمل تصفحك."
+          )}
         </p>
         <Link
           href="/"
           className="mt-6 inline-flex items-center justify-center rounded-xl px-5 py-2.5 text-sm font-bold text-white"
           style={{ backgroundColor: "var(--primary)" }}
         >
-          Back to Tayebat Start Page
+          {L("Back to Tayebat Start Page", "ارجع للصفحة الرئيسية")}
         </Link>
       </div>
     </div>

@@ -12,6 +12,7 @@ import Link from "next/link";
 import { api } from "@/lib/apiClient";
 import { AppShell } from "./AppShell";
 import { Button, LoadingState } from "@/components/ui/Primitives";
+import { useThemeLang } from "@/components/providers/ThemeLanguageProvider";
 import { ASSETS } from "@/lib/assetMap";
 import type { SessionUser, UserRole } from "@/types/database";
 
@@ -29,6 +30,7 @@ export function RoleGuard({
   allowedRole: UserRole;
   children: (user: SessionUser) => React.ReactNode;
 }) {
+  const { L, t } = useThemeLang();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [dbMode, setDbMode] = useState<"mock" | "mssql">("mock");
   const [loading, setLoading] = useState(true);
@@ -54,7 +56,7 @@ export function RoleGuard({
       >
         <div className="w-full max-w-2xl">
           <LoadingState
-            label="Checking your session..."
+            label={L("Checking your session...", "بنتأكد من جلسة الدخول...")}
             variant={allowedRole === "Rider" ? "scooter" : "bowl"}
           />
         </div>
@@ -78,24 +80,34 @@ export function RoleGuard({
         >
           <img
             src={ASSETS.errors["-3"]}
-            alt="Access restricted"
+            alt={L("Access restricted", "الدخول غير مسموح")}
             className="mx-auto mb-4 h-28 w-28 rounded-2xl object-cover border shadow-xs"
             style={{ borderColor: "var(--danger-border)" }}
           />
-          <h1 className="text-lg font-extrabold">Access Restricted</h1>
+          <h1 className="text-lg font-extrabold">
+            {L("Access Restricted", "الصفحة دي مش متاحة لحسابك")}
+          </h1>
           <p className="mt-2 text-sm" style={{ color: "var(--text-muted)" }}>
             {!user
-              ? `Please sign in as a ${allowedRole} to view this page.`
-              : `You are signed in as a ${user.role}. This section is only available to ${allowedRole} accounts.`}
+              ? L(
+                  `Please sign in as a ${allowedRole} to view this page.`,
+                  `من فضلك سجّل دخول بحساب ${t(allowedRole)} عشان تفتح الصفحة دي.`
+                )
+              : L(
+                  `You are signed in as a ${user.role}. This section is only available to ${allowedRole} accounts.`,
+                  `إنت مسجّل دخول بحساب ${t(user.role)}. القسم ده مخصص لحسابات ${t(allowedRole)} بس.`
+                )}
           </p>
           <div className="mt-6 flex justify-center gap-3">
             {user ? (
               <Link href={HOME_BY_ROLE[user.role]}>
-                <Button>Go to My {user.role} Home</Button>
+                <Button>
+                  {L(`Go to My ${user.role} Home`, `روح لصفحة ${t(user.role)}`)}
+                </Button>
               </Link>
             ) : (
               <Link href="/">
-                <Button>Go to Sign In</Button>
+                <Button>{L("Go to Sign In", "روح لتسجيل الدخول")}</Button>
               </Link>
             )}
           </div>

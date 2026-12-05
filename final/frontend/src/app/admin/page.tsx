@@ -2,11 +2,7 @@
 
 /**
  * Admin Home & Platform Dashboard (Requirements 3.2a & 3.3a)
- * ---------------------------------------------------------------------------
- * - Displays Admin's name, role, and zone (if Zone Admin).
- * - Calm banner when Order Reconciliation is healthy; pulsing terracotta/red
- *   alert (`animate-alert-pulse`) when mismatches exist so admins cannot miss it!
- * - Animated counting KPI cards (`AnimatedCounter`).
+ * Fully localized in English & polished Egyptian Arabic (RTL).
  */
 
 import React, { useEffect, useState } from "react";
@@ -33,6 +29,7 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui/Primitives";
+import { useThemeLang } from "@/components/providers/ThemeLanguageProvider";
 import type {
   AdminProfile,
   OrderReconciliationIssue,
@@ -40,6 +37,7 @@ import type {
 } from "@/types/database";
 
 function AdminDashboardContent() {
+  const { L, egp } = useThemeLang();
   const [profile, setProfile] = useState<AdminProfile | null>(null);
   const [health, setHealth] = useState<PlatformHealthSnapshot | null>(null);
   const [issues, setIssues] = useState<OrderReconciliationIssue[]>([]);
@@ -61,39 +59,41 @@ function AdminDashboardContent() {
     });
   }, []);
 
-  if (loading) return <LoadingState label="Loading platform dashboard..." />;
+  if (loading) {
+    return <LoadingState label={L("Loading platform dashboard...", "بنحمّل لوحة متابعة المنصة...")} />;
+  }
 
   const kpis = [
     {
-      label: "Active Businesses",
+      label: L("Active Businesses", "المتاجر النشطة"),
       value: health?.active_businesses ?? 0,
       decimals: 0,
       suffix: "",
       icon: <Store className="h-4 w-4" style={{ color: "var(--primary)" }} />,
     },
     {
-      label: "Available Riders",
+      label: L("Available Riders", "المندوبون المتاحون"),
       value: health?.available_riders ?? 0,
       decimals: 0,
       suffix: "",
       icon: <Bike className="h-4 w-4" style={{ color: "var(--pharmacy)" }} />,
     },
     {
-      label: "Orders Today",
+      label: L("Orders Today", "طلبات النهاردة"),
       value: health?.orders_today ?? 0,
       decimals: 0,
       suffix: "",
       icon: <ShoppingBag className="h-4 w-4" style={{ color: "var(--honey)" }} />,
     },
     {
-      label: "Avg Speed Today",
+      label: L("Avg Speed Today", "متوسط التوصيل النهاردة"),
       value: health?.avg_delivery_time_today ?? null,
       decimals: 1,
-      suffix: " min",
+      suffix: L(" min", " دقيقة"),
       icon: <Clock className="h-4 w-4" style={{ color: "var(--primary)" }} />,
     },
     {
-      label: "Low Ratings Today",
+      label: L("Low Ratings Today", "تقييمات قليلة النهاردة"),
       value: health?.low_ratings_today ?? 0,
       decimals: 0,
       suffix: "",
@@ -105,34 +105,52 @@ function AdminDashboardContent() {
     {
       href: "/admin/governance",
       icon: <ShieldCheck className="h-6 w-6" style={{ color: "var(--primary)" }} />,
-      title: "Businesses & Admins",
-      desc: "Approve/reject pending applications, suspend businesses, and manage admins.",
+      title: L("Businesses & Admins", "المتاجر والمديرون"),
+      desc: L(
+        "Approve/reject pending applications, suspend businesses, and manage admins.",
+        "راجع طلبات المتاجر الجديدة، أوقف أو فعّل المتاجر، وأدر حسابات المديرين."
+      ),
     },
     {
       href: "/admin/customers",
       icon: <Users className="h-6 w-6" style={{ color: "var(--honey)" }} />,
-      title: "Vouchers & Blacklist",
-      desc: "Issue promo vouchers to customers and manage customer blacklists.",
+      title: L("Vouchers & Blacklist", "القسائم وحظر العملاء"),
+      desc: L(
+        "Issue promo vouchers to customers and manage customer blacklists.",
+        "اصدر قسائم خصم للعملاء وتابع قائمة الحظر ورفع الحظر."
+      ),
     },
     {
       href: "/admin/zones",
       icon: <MapPin className="h-6 w-6" style={{ color: "var(--pharmacy)" }} />,
-      title: "Zones & Heat Map",
-      desc: "Compare zone performance, delivery speeds, heat map intensity, and fees.",
+      title: L("Zones & Heat Map", "المناطق وخريطة الأداء"),
+      desc: L(
+        "Compare zone performance, delivery speeds, heat map intensity, and fees.",
+        "قارن أداء المناطق وسرعة التوصيل وخريطة الأداء ورسوم التوصيل."
+      ),
     },
     {
       href: "/admin/insights",
       icon: <BarChart3 className="h-6 w-6" style={{ color: "var(--primary)" }} />,
-      title: "Revenue, Riders & Market",
-      desc: "Inspect daily revenue charts, top riders, and best-selling products.",
+      title: L("Revenue, Riders & Market", "الإيرادات والمندوبون والسوق"),
+      desc: L(
+        "Inspect daily revenue charts, top riders, and best-selling products.",
+        "شوف رسوم الإيرادات اليومية، وأفضل المندوبين، والمنتجات الأكثر مبيعاً."
+      ),
     },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
-        title={`Welcome, ${profile?.admin_name ?? "Admin"}`}
-        description="Monitor platform health today, verify order reconciliation, and press Ctrl+K anytime to jump between workspaces."
+        title={L(
+          `Welcome, ${profile?.admin_name ?? "Admin"}`,
+          `أهلاً بيك يا ${profile?.admin_name ?? "مدير النظام"}`
+        )}
+        description={L(
+          "Monitor platform health today, verify order reconciliation, and press Ctrl+K anytime to jump between workspaces.",
+          "تابع حالة المنصة النهاردة، واتأكد من مطابقة حسابات الطلبات، واضغط Ctrl+K في أي وقت للانتقال السريع."
+        )}
         actions={
           <div className="flex items-center gap-2">
             <StatusBadge status={profile?.role ?? "Admin"} />
@@ -146,14 +164,13 @@ function AdminDashboardContent() {
                 }}
               >
                 <MapPin className="h-3.5 w-3.5" />
-                Zone: {profile.zone_name}
+                {L("Zone:", "المنطقة:")} {profile.zone_name}
               </span>
             )}
           </div>
         }
       />
 
-      {/* Order Total Reconciliation Banner (Req 3.3a) */}
       {issues.length > 0 ? (
         <Card
           className="animate-alert-pulse border-2"
@@ -167,11 +184,16 @@ function AdminDashboardContent() {
               <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" style={{ color: "var(--danger)" }} />
               <div className="flex-1">
                 <h2 className="text-base font-extrabold" style={{ color: "var(--danger-text)" }}>
-                  Order Reconciliation Warning ({issues.length} mismatched{" "}
-                  {issues.length === 1 ? "order" : "orders"})
+                  {L(
+                    `Order Reconciliation Warning (${issues.length} mismatched ${issues.length === 1 ? "order" : "orders"})`,
+                    `تحذير مطابقة الحسابات (${issues.length} طلب فيه فرق)`
+                  )}
                 </h2>
                 <p className="mt-0.5 text-sm" style={{ color: "var(--danger-text)" }}>
-                  The following orders have a mismatch between sub-order totals, order total, or payment amount:
+                  {L(
+                    "The following orders have a mismatch between sub-order totals, order total, or payment amount:",
+                    "الطلبات دي فيها فرق بين إجمالي الطلبات الفرعية أو إجمالي الطلب أو مبلغ الدفع:"
+                  )}
                 </p>
                 <div
                   className="mt-3 overflow-x-auto rounded-xl border"
@@ -183,22 +205,26 @@ function AdminDashboardContent() {
                       style={{ backgroundColor: "var(--danger-soft)", color: "var(--danger-text)" }}
                     >
                       <tr>
-                        <th className="px-4 py-2.5 text-start">Order ID</th>
-                        <th className="px-4 py-2.5 text-start">Expected Total</th>
-                        <th className="px-4 py-2.5 text-start">Recorded Order Total</th>
-                        <th className="px-4 py-2.5 text-start">Payment Amount</th>
+                        <th className="px-4 py-2.5 text-start">{L("Order ID", "رقم الطلب")}</th>
+                        <th className="px-4 py-2.5 text-start">{L("Expected Total", "الإجمالي المتوقع")}</th>
+                        <th className="px-4 py-2.5 text-start">{L("Recorded Order Total", "الإجمالي المسجّل")}</th>
+                        <th className="px-4 py-2.5 text-start">{L("Payment Amount", "مبلغ الدفع")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
                       {issues.map((row) => (
                         <tr key={row.order_id}>
                           <td className="px-4 py-2.5 font-extrabold">#{row.order_id}</td>
-                          <td className="px-4 py-2.5">{row.expected_total.toFixed(2)} EGP</td>
-                          <td className="px-4 py-2.5">{row.order_total.toFixed(2)} EGP</td>
+                          <td className="px-4 py-2.5">
+                            {row.expected_total.toFixed(2)} {egp}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            {row.order_total.toFixed(2)} {egp}
+                          </td>
                           <td className="px-4 py-2.5">
                             {row.payment_amount !== null
-                              ? `${row.payment_amount.toFixed(2)} EGP`
-                              : "Missing"}
+                              ? `${row.payment_amount.toFixed(2)} ${egp}`
+                              : L("Missing", "غير مسجّل")}
                           </td>
                         </tr>
                       ))}
@@ -220,24 +246,27 @@ function AdminDashboardContent() {
         >
           <CheckCircle2 className="h-5 w-5 shrink-0" style={{ color: "var(--primary)" }} />
           <span>
-            <strong>Order Reconciliation Healthy:</strong> All recorded orders match their sub-order totals and payment amounts.
+            <strong>{L("Order Reconciliation Healthy:", "حسابات الطلبات مظبوطة 100%:")}</strong>{" "}
+            {L(
+              "All recorded orders match their sub-order totals and payment amounts.",
+              "كل الطلبات المسجّلة متطابقة مع الطلبات الفرعية ومبالغ الدفع."
+            )}
           </span>
         </div>
       )}
 
-      {/* Animated Counting KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
         {kpis.map((k, idx) => (
           <Card
             key={k.label}
             style={{ animationDelay: `${idx * 50}ms` }}
-            className="animate-stagger p-5 transition-transform hover:-translate-y-0.5"
+            className="animate-stagger p-6 transition-transform hover:-translate-y-0.5"
           >
-            <div className="flex items-center justify-between" style={{ color: "var(--text-muted)" }}>
+            <div className="flex items-center justify-between gap-2" style={{ color: "var(--text-muted)" }}>
               <span className="text-[11px] font-extrabold uppercase tracking-wider">{k.label}</span>
               {k.icon}
             </div>
-            <p className="mt-2.5 text-2xl font-extrabold">
+            <p className="mt-3 text-2xl font-extrabold">
               {k.value !== null ? (
                 <AnimatedCounter value={k.value} decimals={k.decimals} suffix={k.suffix} />
               ) : (
@@ -248,17 +277,22 @@ function AdminDashboardContent() {
         ))}
       </div>
 
-      {/* Quick Links */}
       <Card>
         <CardHeader
-          title="Admin Workspace Shortcuts"
+          title={L("Admin Workspace Shortcuts", "اختصارات لوحة الإدارة")}
           subtitle={
             profile?.role === "Zone Admin"
-              ? `Note: Super Admin-only features are hidden for your Zone Admin (${profile.zone_name}) account.`
-              : "Full Super Admin governance and platform insights."
+              ? L(
+                  `Note: Super Admin-only features are hidden for your Zone Admin (${profile.zone_name}) account.`,
+                  `ملحوظة: الصلاحيات الخاصة بالمدير العام مخفية عن حساب مدير المنطقة (${profile.zone_name}).`
+                )
+              : L(
+                  "Full Super Admin governance and platform insights.",
+                  "كل صلاحيات المدير العام لإدارة المنصة والتقارير."
+                )
           }
         />
-        <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-5 p-6 sm:grid-cols-2 lg:grid-cols-4">
           {shortcuts.map((s, idx) => (
             <Link
               key={s.href}
@@ -268,11 +302,11 @@ function AdminDashboardContent() {
                 backgroundColor: "var(--bg-soft)",
                 borderColor: "var(--border-color)",
               }}
-              className="animate-stagger biz-card rounded-2xl border p-4 block"
+              className="animate-stagger biz-card rounded-2xl border p-5 block"
             >
               {s.icon}
-              <h3 className="mt-3 text-sm font-extrabold">{s.title}</h3>
-              <p className="mt-1 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
+              <h3 className="mt-3.5 text-sm font-extrabold">{s.title}</h3>
+              <p className="mt-1.5 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
                 {s.desc}
               </p>
             </Link>
