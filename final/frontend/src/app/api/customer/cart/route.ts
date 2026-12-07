@@ -14,12 +14,13 @@ export async function GET(req: NextRequest) {
     const voucherId = voucherIdParam ? Number(voucherIdParam) : null;
 
     const db = getDb();
-    const [profile, cartId, cards, vouchers, zones] = await Promise.all([
+    const [profile, cartId, cards, vouchers, zones, recommended] = await Promise.all([
       db.getCustomerProfile(user.userId),
       db.getMyActiveCartId(user.userId),
       db.getMyCards(user.userId),
       db.getMyVouchers(user.userId),
       db.getZones(),
+      db.getRecommendedProducts(user.userId),
     ]);
 
     const items = cartId ? await db.getCartItems(cartId) : [];
@@ -50,12 +51,25 @@ export async function GET(req: NextRequest) {
       subtotal > 0 ? await db.calculateVoucherDiscount(voucherId, subtotal) : 0;
     const finalTotal = Math.round((subtotal + deliveryFeesTotal - Math.max(0, voucherDiscount)) * 100) / 100;
 
+    // Preview exact savings for every eligible voucher using Milestone 2 Calculate_Voucher_Discount
+    const voucherPreviews: Record<number, number> = {};
+    if (subtotal > 0) {
+      await Promise.all(
+        vouchers.map(async (v) => {
+          const d = await db.calculateVoucherDiscount(v.voucher_id, subtotal);
+          voucherPreviews[v.voucher_id] = Math.max(0, d);
+        })
+      );
+    }
+
     return okResponse({
       profile,
       cartId,
       items,
       cards,
       vouchers,
+      voucherPreviews,
+      recommended,
       breakdown: {
         businesses: Array.from(businessGroupsMap.values()),
         subtotal,
@@ -106,6 +120,35 @@ export async function POST(req: NextRequest) {
       if (!cartId) return codeResponse("remove_from_cart", -1);
       const code = await db.removeFromCart(cartId, Number(body?.product_id));
       return codeResponse("remove_from_cart", code);
+    }
+
+    if (body?.action === "set_quantity") {
+      const cartId = await db.getMyActiveCartId(user.userId);
+      if (!cartId) return codeResponse("add_to_cart", -1);
+      const productId = Number(body?.product_id);
+      const targetQty = Number(body?.quantity);
+      if (targetQty > 10) return codeResponse("add_to_cart", -6);
+      if (targetQty <= 0) {
+        const code = await db.removeFromCart(cartId, productId);
+        return codeResponse("remove_from_cart", code);
+      }
+      const existingItems = await db.getCartItems(cartId);
+      const existing = existingItems.find((i) => i.product_id === productId);
+      if (!existing) {
+        const code = await db.addToCart(cartId, productId, targetQty, null);
+        return codeResponse("add_to_cart", code);
+      }
+      if (targetQty > existing.quantity) {
+        const code = await db.addToCart(cartId, productId, targetQty - existing.quantity, existing.notes);
+        return codeResponse("add_to_cart", code);
+      }
+      if (targetQty < existing.quantity) {
+        const rmCode = await db.removeFromCart(cartId, productId);
+        if (rmCode !== 0) return codeResponse("remove_from_cart", rmCode);
+        const addCode = await db.addToCart(cartId, productId, targetQty, existing.notes);
+        return codeResponse("add_to_cart", addCode);
+      }
+      return codeResponse("add_to_cart", 0);
     }
 
     if (body?.action === "checkout") {

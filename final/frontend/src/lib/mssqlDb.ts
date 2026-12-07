@@ -26,6 +26,7 @@ import type {
   BusinessRatingRow,
   BusinessSalesRow,
   BusinessType,
+  BusinessTypeCategories,
   CartItemRow,
   CustomerAddress,
   CustomerCard,
@@ -33,6 +34,7 @@ import type {
   CustomerOrderRow,
   CustomerProfile,
   CustomerVoucher,
+  DailyOrderTrendRow,
   DailyRevenueRow,
   FavoriteProductRow,
   OrderReconciliationIssue,
@@ -1024,22 +1026,45 @@ export const mssqlDb = {
 
   async searchPlatform(customerId: number, keyword: string): Promise<BrowseBusinessItem[]> {
     const pool = await getPool();
-    const [searchRes, ratings] = await Promise.all([
+    const [searchRes, ratings, metaRes] = await Promise.all([
       pool
         .request()
         .input("customer_id", sql.Int, customerId)
         .input("keyword", sql.VarChar(100), keyword)
         .query("SELECT * FROM dbo.Search_Platform(@customer_id, @keyword)"),
       this.getBusinessRatingsSummary(),
+      pool.request().query(`
+        SELECT b.business_id, b.description, b.opening_hour, b.closing_hour, b.expected_delivery_time,
+               dbo.h_IsBusinessOpen(b.opening_hour, b.closing_hour, CAST(GETDATE() AS TIME)) AS is_open_now,
+               z.zone_name,
+               CASE WHEN r.business_id IS NOT NULL THEN 'Restaurant' WHEN ph.business_id IS NOT NULL THEN 'Pharmacy' END AS business_type,
+               r.cuisine_type, r.food_category, ph.pharmacy_type
+        FROM dbo.Business b
+        JOIN dbo.Zone z ON z.zone_id = b.zone_id
+        LEFT JOIN dbo.Restaurant r ON r.business_id = b.business_id
+        LEFT JOIN dbo.Pharmacy ph ON ph.business_id = b.business_id
+      `),
     ]);
+    const metaMap = new Map(metaRes.recordset.map((m) => [m.business_id, m]));
     return searchRes.recordset.map((r) => {
       const rt = ratings.find((x) => x.business_id === r.business_id);
+      const m = metaMap.get(r.business_id);
       return {
         business_id: r.business_id,
         business_name: r.business_name,
+        description: m?.description ?? null,
+        business_type: m?.business_type,
+        cuisine_type: m?.cuisine_type ?? null,
+        food_category: m?.food_category ?? null,
+        pharmacy_type: m?.pharmacy_type ?? null,
+        zone_name: m?.zone_name,
         same_zone: true,
         avg_rating: rt?.avg_rating ?? null,
         ratings_count: rt?.ratings_count ?? 0,
+        opening_hour: m ? fmtTime(m.opening_hour) : undefined,
+        closing_hour: m ? fmtTime(m.closing_hour) : undefined,
+        is_open_now: m ? Boolean(m.is_open_now) : undefined,
+        expected_delivery_time: m ? Number(m.expected_delivery_time) : undefined,
         priority: r.priority,
       };
     });
@@ -1047,47 +1072,91 @@ export const mssqlDb = {
 
   async nearbyBusinessesByCategory(addressId: number, category: string): Promise<BrowseBusinessItem[]> {
     const pool = await getPool();
-    const [res, ratings] = await Promise.all([
+    const [res, ratings, metaRes] = await Promise.all([
       pool
         .request()
         .input("address_id", sql.Int, addressId)
         .input("product_category", sql.VarChar(50), category)
         .query("SELECT * FROM dbo.Nearby_Businesses_By_Category(@address_id, @product_category)"),
       this.getBusinessRatingsSummary(),
+      pool.request().query(`
+        SELECT b.business_id, b.description, b.opening_hour, b.closing_hour, b.expected_delivery_time,
+               dbo.h_IsBusinessOpen(b.opening_hour, b.closing_hour, CAST(GETDATE() AS TIME)) AS is_open_now,
+               CASE WHEN r.business_id IS NOT NULL THEN 'Restaurant' WHEN ph.business_id IS NOT NULL THEN 'Pharmacy' END AS business_type,
+               r.cuisine_type, r.food_category, ph.pharmacy_type
+        FROM dbo.Business b
+        LEFT JOIN dbo.Restaurant r ON r.business_id = b.business_id
+        LEFT JOIN dbo.Pharmacy ph ON ph.business_id = b.business_id
+      `),
     ]);
+    const metaMap = new Map(metaRes.recordset.map((m) => [m.business_id, m]));
     return res.recordset.map((r) => {
       const rt = ratings.find((x) => x.business_id === r.business_id);
+      const m = metaMap.get(r.business_id);
       return {
         business_id: r.business_id,
         business_name: r.business_name,
+        description: m?.description ?? null,
+        business_type: m?.business_type,
+        cuisine_type: m?.cuisine_type ?? null,
+        food_category: m?.food_category ?? null,
+        pharmacy_type: m?.pharmacy_type ?? null,
         zone_name: r.zone_name,
         same_zone: Boolean(r.same_zone),
         zone_avg_delivery_time: r.zone_avg_delivery_time !== null ? Number(r.zone_avg_delivery_time) : null,
         avg_rating: rt?.avg_rating ?? null,
         ratings_count: rt?.ratings_count ?? 0,
+        opening_hour: m ? fmtTime(m.opening_hour) : undefined,
+        closing_hour: m ? fmtTime(m.closing_hour) : undefined,
+        is_open_now: m ? Boolean(m.is_open_now) : undefined,
+        expected_delivery_time: m ? Number(m.expected_delivery_time) : undefined,
       };
     });
   },
 
   async browseActiveBusinesses(customerId: number): Promise<BrowseBusinessItem[]> {
     const pool = await getPool();
-    const [profile, allRes, ratings] = await Promise.all([
+    const [profile, allRes, ratings, zonePerf] = await Promise.all([
       this.getCustomerProfile(customerId),
-      pool.request().query("SELECT * FROM dbo.allBusinessProfiles WHERE status = 'Active'"),
+      pool.request().query(`
+        SELECT b.business_id, b.name AS business_name, b.description,
+               CASE WHEN r.business_id IS NOT NULL THEN 'Restaurant' WHEN ph.business_id IS NOT NULL THEN 'Pharmacy' END AS business_type,
+               r.cuisine_type, r.food_category, ph.pharmacy_type,
+               z.zone_id, z.zone_name, b.opening_hour, b.closing_hour, b.expected_delivery_time,
+               dbo.h_IsBusinessOpen(b.opening_hour, b.closing_hour, CAST(GETDATE() AS TIME)) AS is_open_now
+        FROM dbo.Business b
+        JOIN dbo.Zone z ON z.zone_id = b.zone_id
+        LEFT JOIN dbo.Restaurant r ON r.business_id = b.business_id
+        LEFT JOIN dbo.Pharmacy ph ON ph.business_id = b.business_id
+        WHERE b.status = 'Active'
+      `),
       this.getBusinessRatingsSummary(),
+      this.getZoneDeliveryPerformance(),
     ]);
-    return allRes.recordset.map((r) => {
-      const rt = ratings.find((x) => x.business_id === r.business_id);
-      return {
-        business_id: r.business_id,
-        business_name: r.business_name,
-        business_type: r.business_type,
-        zone_name: r.zone_name,
-        same_zone: profile?.active_zone ? r.zone_name === profile.active_zone : false,
-        avg_rating: rt?.avg_rating ?? null,
-        ratings_count: rt?.ratings_count ?? 0,
-      };
-    });
+    return allRes.recordset
+      .map((r) => {
+        const rt = ratings.find((x) => x.business_id === r.business_id);
+        const zp = zonePerf.find((p) => p.zone_id === r.zone_id);
+        return {
+          business_id: r.business_id,
+          business_name: r.business_name,
+          description: r.description ?? null,
+          business_type: r.business_type,
+          cuisine_type: r.cuisine_type ?? null,
+          food_category: r.food_category ?? null,
+          pharmacy_type: r.pharmacy_type ?? null,
+          zone_name: r.zone_name,
+          same_zone: profile?.active_zone ? r.zone_name === profile.active_zone : false,
+          zone_avg_delivery_time: zp?.avg_tracking_time ?? null,
+          avg_rating: rt?.avg_rating ?? null,
+          ratings_count: rt?.ratings_count ?? 0,
+          opening_hour: fmtTime(r.opening_hour),
+          closing_hour: fmtTime(r.closing_hour),
+          is_open_now: Boolean(r.is_open_now),
+          expected_delivery_time: Number(r.expected_delivery_time),
+        };
+      })
+      .sort((a, b) => (a.same_zone === b.same_zone ? a.business_id - b.business_id : a.same_zone ? -1 : 1));
   },
 
   async getProductCategories(): Promise<string[]> {
@@ -1098,16 +1167,94 @@ export const mssqlDb = {
     return res.recordset.map((r) => r.category);
   },
 
+  async getCategoriesByBusinessType(): Promise<BusinessTypeCategories> {
+    const pool = await getPool();
+    const [catRes, metaRes] = await Promise.all([
+      pool.request().query(`
+        SELECT DISTINCT
+               CASE WHEN r.business_id IS NOT NULL THEN 'Restaurant'
+                    WHEN ph.business_id IS NOT NULL THEN 'Pharmacy' END AS business_type,
+               p.category
+        FROM dbo.Product p
+        JOIN dbo.Business b ON b.business_id = p.business_id
+        LEFT JOIN dbo.Restaurant r ON r.business_id = b.business_id
+        LEFT JOIN dbo.Pharmacy ph ON ph.business_id = b.business_id
+        WHERE p.is_available = 1 AND b.status = 'Active'
+        ORDER BY p.category
+      `),
+      pool.request().query(`
+        SELECT DISTINCT r.cuisine_type, r.food_category
+        FROM dbo.Restaurant r
+        JOIN dbo.Business b ON b.business_id = r.business_id
+        WHERE b.status = 'Active'
+      `),
+    ]);
+    const restCats = new Set<string>();
+    const pharmCats = new Set<string>();
+    for (const row of catRes.recordset) {
+      if (row.business_type === "Restaurant" && row.category) restCats.add(row.category);
+      else if (row.business_type === "Pharmacy" && row.category) pharmCats.add(row.category);
+    }
+    const cuisines = new Set<string>();
+    const foodCategories = new Set<string>();
+    for (const row of metaRes.recordset) {
+      if (row.cuisine_type) cuisines.add(row.cuisine_type);
+      if (row.food_category) foodCategories.add(row.food_category);
+    }
+    return {
+      Restaurant: Array.from(restCats).sort(),
+      Pharmacy: Array.from(pharmCats).sort(),
+      cuisines: Array.from(cuisines).sort(),
+      foodCategories: Array.from(foodCategories).sort(),
+    };
+  },
+
+  async getDailyOrdersTrend(): Promise<DailyOrderTrendRow[]> {
+    const pool = await getPool();
+    const res = await pool.request().query(`
+      SELECT CAST(o.order_date AS DATE) AS order_day,
+             COUNT(*) AS order_count,
+             CAST(SUM(o.total_amount) AS DECIMAL(10,2)) AS total_revenue
+      FROM dbo.Orders o
+      WHERE o.status <> 'Cancelled'
+      GROUP BY CAST(o.order_date AS DATE)
+      ORDER BY order_day
+    `);
+    return res.recordset.map((r) => ({
+      order_day: fmtDate(r.order_day),
+      order_count: Number(r.order_count),
+      total_revenue: Number(r.total_revenue),
+    }));
+  },
+
   async getBusinessDetails(businessId: number): Promise<BusinessDetails | null> {
     const pool = await getPool();
-    const res = await pool
-      .request()
-      .input("business_id", sql.Int, businessId)
-      .query("SELECT * FROM dbo.h_BusinessDetails(@business_id)");
+    const [res, metaRes] = await Promise.all([
+      pool
+        .request()
+        .input("business_id", sql.Int, businessId)
+        .query("SELECT * FROM dbo.h_BusinessDetails(@business_id)"),
+      pool
+        .request()
+        .input("business_id", sql.Int, businessId)
+        .query(`
+          SELECT CASE WHEN r.business_id IS NOT NULL THEN 'Restaurant' WHEN ph.business_id IS NOT NULL THEN 'Pharmacy' END AS business_type,
+                 r.cuisine_type, r.food_category, ph.pharmacy_type
+          FROM dbo.Business b
+          LEFT JOIN dbo.Restaurant r ON r.business_id = b.business_id
+          LEFT JOIN dbo.Pharmacy ph ON ph.business_id = b.business_id
+          WHERE b.business_id = @business_id
+        `),
+    ]);
     const r = res.recordset[0];
     if (!r) return null;
+    const m = metaRes.recordset[0];
     return {
       ...r,
+      business_type: m?.business_type,
+      cuisine_type: m?.cuisine_type ?? null,
+      food_category: m?.food_category ?? null,
+      pharmacy_type: m?.pharmacy_type ?? null,
       opening_hour: fmtTime(r.opening_hour),
       closing_hour: fmtTime(r.closing_hour),
       is_open_now: Boolean(r.is_open_now),

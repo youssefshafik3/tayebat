@@ -1,20 +1,17 @@
 /**
- * Unified Server-Side Database Gateway
+ * Server-Side SQL Server Database Gateway
  * ---------------------------------------------------------------------------
- * Chooses between:
- *  - `mssqlDb` (when `DB_MODE=mssql` in `.env.local`) -> calls SQL Server directly
- *  - `mockDb`  (default / `DB_MODE=mock`)             -> uses seed_data.sql in memory
- *
- * Only imported by Next.js API route handlers (`src/app/api/...`).
+ * Routes every Next.js API handler (`src/app/api/...`) directly to SQL Server
+ * via `mssqlDb`, executing the Milestone 2 stored procedures, functions, views,
+ * and helper views without re-implementing any business logic in app code.
  */
 
-import { mockDb } from "./mockDb";
 import { mssqlDb } from "./mssqlDb";
 
-export function getDbMode(): "mock" | "mssql" {
-  return process.env.DB_MODE === "mssql" ? "mssql" : "mock";
+export function getDbMode(): "mssql" {
+  return "mssql";
 }
 
 export function getDb() {
-  return getDbMode() === "mssql" ? mssqlDb : mockDb;
+  return mssqlDb;
 }
