@@ -4,6 +4,9 @@
    Does not modify any Milestone 2 tables, procedures, functions, or views.
    ===================================================================================== */
 
+USE LocalDeliveryMarketplace_Team_53;
+GO
+
 SET NOCOUNT ON;
 GO
 
