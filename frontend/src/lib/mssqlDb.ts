@@ -67,7 +67,7 @@ async function getPool(): Promise<sql.ConnectionPool> {
     const config: sql.config = {
       server: process.env.DB_SERVER || "localhost",
       port: Number(process.env.DB_PORT || 1433),
-      database: process.env.DB_NAME || "LocalDeliveryMarketplace_Team_00",
+      database: process.env.DB_NAME || "LocalDeliveryMarketplace_Team_53",
       user: process.env.DB_USER || "sa",
       password: process.env.DB_PASSWORD || "",
       options: {
